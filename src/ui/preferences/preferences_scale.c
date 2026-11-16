@@ -152,10 +152,8 @@ bool bongo_cat_preferences_open_window(BongoCatPreferences *value) {
     BongoCatPreferenceFonts fonts;
     bongo_cat_preferences_fonts_resolve(value, &fonts);
     BongoCatError error = {0};
-    if (!bongo_cat_ui_init(&value->ui, value->window, fonts.body,
-        fonts.body_fallback, fonts.body_korean_fallback, fonts.heading,
-        fonts.heading_fallback, fonts.heading_korean_fallback, fonts.ranges,
-        layout_scale, raster_scale, &error)) {
+    if (!bongo_cat_ui_init(&value->ui, value->window, &fonts.faces,
+        fonts.ranges, layout_scale, raster_scale, &error)) {
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.message);
         return false;
     }

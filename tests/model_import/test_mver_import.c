@@ -156,8 +156,7 @@ static void font_reload_defers_during_frame(void) {
     CHECK(value.render_dirty);
     BongoCatUIBackend backend = {0};
     backend.frame_building = true;
-    CHECK(!bongo_cat_ui_font_atlas_reload(&backend, NULL, NULL,
-        NULL, NULL, NULL, NULL, NULL, 1.0f));
+    CHECK(!bongo_cat_ui_font_atlas_reload(&backend, NULL, NULL, 1.0f));
 }
 
 static void model_change_reloads_glyphs_before_drawing(void) {

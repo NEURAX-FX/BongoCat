@@ -6,6 +6,9 @@
 #include "bongo_cat/overlay.h"
 #include "bongo_cat/preferences.h"
 #include "bongo_cat/tray.h"
+#ifdef BONGO_CAT_WAYLAND_INPUT
+#include "linux_wayland_input.h"
+#endif
 #include <SDL3/SDL_opengl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,6 +97,10 @@ bool bongo_cat_app_initialize(BongoCatApp *app, int argc, char **argv,
     scan_models(app);
     if (!load_selected_model(app, error)) return false;
     bongo_cat_startup_stage(app, "model-ready");
+#ifdef BONGO_CAT_WAYLAND_INPUT
+    if (!app->secondary_pet && !app->smoke && !app->autostart_launch)
+        bongo_cat_wayland_input_start(&app->platform, app->session.window.visible);
+#endif
     if (app->smoke_import_path[0]) {
         BongoCatError import_error = {0};
         if (bongo_cat_app_import_model(app, app->smoke_import_path, &import_error) != BONGO_CAT_OK) {

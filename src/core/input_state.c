@@ -54,7 +54,8 @@ bool bongo_cat_input_push(BongoCatInputState *state, const BongoCatInputEvent *e
     uint16_t head = (uint16_t)atomic_load_explicit(&state->head, memory_order_relaxed);
     uint16_t next = (uint16_t)((head + 1u) % BONGO_CAT_INPUT_QUEUE_CAP);
     if (next == atomic_load_explicit(&state->tail, memory_order_acquire)) {
-        if (event->kind == BONGO_CAT_INPUT_KEY_UP || event->kind == BONGO_CAT_INPUT_MOUSE_UP) {
+        if (event->kind == BONGO_CAT_INPUT_KEY_UP || event->kind == BONGO_CAT_INPUT_MODEL_KEY_UP ||
+            event->kind == BONGO_CAT_INPUT_MOUSE_UP) {
             uint8_t recovery_head = (uint8_t)atomic_load_explicit(
                 &state->recovery_head, memory_order_relaxed);
             uint8_t recovery_next = (uint8_t)((recovery_head + 1u) %

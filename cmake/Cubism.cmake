@@ -32,6 +32,9 @@ elseif(APPLE)
   endif()
   set(CUBISM_CORE_LIBRARY
     "${CUBISM_CORE_PATH}/lib/macos/${CUBISM_ARCH}/libLive2DCubismCore.a")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+  set(CUBISM_CORE_LIBRARY
+    "${CUBISM_CORE_PATH}/lib/experimental/linux/arm64/libLive2DCubismCore.a")
 else()
   set(CUBISM_CORE_LIBRARY
     "${CUBISM_CORE_PATH}/lib/linux/x86_64/libLive2DCubismCore.a")

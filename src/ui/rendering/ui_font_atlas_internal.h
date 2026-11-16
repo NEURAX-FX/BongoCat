@@ -1,20 +1,23 @@
 #ifndef BONGO_CAT_UI_FONT_ATLAS_INTERNAL_H
 #define BONGO_CAT_UI_FONT_ATLAS_INTERNAL_H
 
+#include "ui_font.h"
 #include "ui_font_atlas.h"
 
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdio.h>
 
 typedef struct UIFontSource {
     void *data;
     size_t size;
-    FILE *file;
-    void *mapping;
+#ifdef __linux__
+    struct hb_blob_t *blob;
+#endif
 } UIFontSource;
 
-bool bongo_cat_ui_font_source_load(UIFontSource *source, const char *path);
+/* Load into a zero-initialized source. A NULL range uses Nuklear's default. */
+bool bongo_cat_ui_font_source_load(UIFontSource *source,
+    const BongoCatUIFontFace *face, const nk_rune *ranges);
 void bongo_cat_ui_font_source_release(UIFontSource *source);
 void bongo_cat_ui_font_detach_source(struct nk_font_atlas *atlas,
     const UIFontSource *source);

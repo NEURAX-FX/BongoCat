@@ -14,6 +14,9 @@ typedef struct BongoCatPlatform {
     void *native;
     void *presenter;
     void *relative_pointer;
+#ifdef __linux__
+    struct BongoCatWaylandInput *wayland_input;
+#endif
     uint32_t wake_event_type;
     float window_opacity;
 } BongoCatPlatform;

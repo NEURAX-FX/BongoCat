@@ -14,24 +14,8 @@
 void bongo_cat_preferences_fonts_resolve(BongoCatPreferences *value,
     BongoCatPreferenceFonts *fonts) {
     memset(fonts, 0, sizeof(*fonts));
-    fonts->body = bongo_cat_ui_system_font(fonts->body_path,
-        sizeof(fonts->body_path), false);
-    fonts->body_fallback = bongo_cat_ui_system_font(fonts->body_fallback_path,
-        sizeof(fonts->body_fallback_path), true);
-    fonts->body_korean_fallback = bongo_cat_ui_system_korean_font(
-        fonts->body_korean_fallback_path,
-        sizeof(fonts->body_korean_fallback_path));
-    fonts->heading = bongo_cat_ui_system_heading_font(fonts->heading_path,
-        sizeof(fonts->heading_path), false);
-    fonts->heading_fallback = bongo_cat_ui_system_heading_font(
-        fonts->heading_fallback_path,
-        sizeof(fonts->heading_fallback_path), true);
-    fonts->heading_korean_fallback = bongo_cat_ui_system_korean_heading_font(
-        fonts->heading_korean_fallback_path,
-        sizeof(fonts->heading_korean_fallback_path));
-    if (!fonts->heading) fonts->heading = fonts->body;
-    if (!fonts->heading_fallback) fonts->heading_fallback =
-        fonts->body_fallback;
+    bongo_cat_ui_system_fonts(&fonts->faces,
+        bongo_cat_language_name(value->app->settings.app.language));
     if (!value->app->i18n) return;
     bongo_cat_i18n_glyph_ranges(value->app->i18n, value->glyph_ranges,
         sizeof(value->glyph_ranges) / sizeof(value->glyph_ranges[0]));
@@ -45,10 +29,8 @@ void bongo_cat_preferences_fonts_resolve(BongoCatPreferences *value,
 
 static bool reload(BongoCatPreferences *value,
     const BongoCatPreferenceFonts *fonts, float raster_scale) {
-    bool reloaded = bongo_cat_ui_font_atlas_reload(&value->ui, fonts->body,
-        fonts->body_fallback, fonts->body_korean_fallback, fonts->heading,
-        fonts->heading_fallback, fonts->heading_korean_fallback, fonts->ranges,
-        raster_scale);
+    bool reloaded = bongo_cat_ui_font_atlas_reload(&value->ui, &fonts->faces,
+        fonts->ranges, raster_scale);
     if (reloaded) bongo_cat_memory_policy_ui_loaded();
     return reloaded;
 }

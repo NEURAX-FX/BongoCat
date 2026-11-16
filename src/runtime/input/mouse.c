@@ -1,6 +1,9 @@
 #include "runtime.h"
 #include "bongo_cat/file.h"
 #include "bongo_cat/path.h"
+#ifdef BONGO_CAT_WAYLAND_INPUT
+#include "linux_wayland_input.h"
+#endif
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -72,14 +75,22 @@ void bongo_cat_app_apply_mouse(BongoCatApp *app) {
         button_changed = true;
         app->dirty = true;
     }
-    if (!received || target_x != global_x || target_y != global_y) {
+    bool portal_cursor = false;
+#ifdef BONGO_CAT_WAYLAND_INPUT
+    portal_cursor = bongo_cat_wayland_has_cursor(&app->platform);
+#endif
+    if (portal_cursor && !received) {
+        if (!app->pointer_known) return;
+        target_x = app->pointer_x;
+        target_y = app->pointer_y;
+    } else if (!portal_cursor) {
         target_x = global_x;
         target_y = global_y;
     }
     bool moved = !app->pointer_known || app->pointer_x != target_x ||
         app->pointer_y != target_y;
     if (moved) {
-        audit_mouse(app, target_x, target_y);
+        if (!portal_cursor) audit_mouse(app, target_x, target_y);
         bongo_cat_app_track_hover(app, target_x, target_y);
         // Refresh the hit pixel before the next button press. Waiting for the
         // scheduled frame can leave a stale transparent state for fast clicks.

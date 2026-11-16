@@ -4,6 +4,7 @@
 #include "bongo_cat/gl_api.h"
 #include <SDL3/SDL.h>
 #include "nuklear_config.h"
+#include "ui_font.h"
 #include <stdint.h>
 
 typedef enum BongoCatUICursor {
@@ -76,10 +77,7 @@ typedef struct BongoCatUIBackend {
 } BongoCatUIBackend;
 
 bool bongo_cat_ui_init(BongoCatUIBackend *ui, SDL_Window *window,
-    const char *body_font_path, const char *body_fallback_path,
-    const char *body_korean_fallback_path, const char *heading_font_path,
-    const char *heading_fallback_path,
-    const char *heading_korean_fallback_path,
+    const BongoCatUIFontFaces *faces,
     const nk_rune *glyph_ranges, float layout_scale, float raster_scale,
     BongoCatError *error);
 void bongo_cat_ui_destroy(BongoCatUIBackend *ui);

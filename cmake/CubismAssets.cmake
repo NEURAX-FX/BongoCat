@@ -23,6 +23,6 @@ function(bongo_cat_stage_cubism_assets target)
   if(UNIX AND NOT APPLE)
     install(DIRECTORY
       "${CUBISM_FRAMEWORK_PATH}/src/Rendering/OpenGL/Shaders/Standard/"
-      DESTINATION assets/FrameworkShaders)
+      DESTINATION assets/FrameworkShaders COMPONENT Runtime)
   endif()
 endfunction()

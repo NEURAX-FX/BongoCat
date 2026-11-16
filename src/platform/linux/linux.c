@@ -6,6 +6,9 @@
 #include "bongo_cat/common.h"
 #include "bongo_cat/path.h"
 #include "linux_internal.h"
+#ifdef BONGO_CAT_WAYLAND_INPUT
+#include "linux_wayland_input.h"
+#endif
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include <SDL3/SDL.h>
@@ -89,6 +92,9 @@ BongoCatResult bongo_cat_platform_init(BongoCatPlatform *platform, SDL_Window *w
     return BONGO_CAT_OK;
 }
 void bongo_cat_platform_shutdown(BongoCatPlatform *platform) {
+#ifdef BONGO_CAT_WAYLAND_INPUT
+    bongo_cat_wayland_input_stop(platform);
+#endif
     bongo_cat_linux_x11_stop(platform);
     if (active_platform == platform) active_platform = NULL;
 }
@@ -117,6 +123,9 @@ bool bongo_cat_platform_frame_alpha(const BongoCatPlatform *platform,
 void bongo_cat_platform_set_visible(BongoCatPlatform *platform, bool visible) {
     if (!platform || !platform->window) return;
     visible ? SDL_ShowWindow(platform->window) : SDL_HideWindow(platform->window);
+#ifdef BONGO_CAT_WAYLAND_INPUT
+    bongo_cat_wayland_input_visible(platform, visible);
+#endif
     if (visible) bongo_cat_linux_x11_configure_capture_window(platform);
 }
 bool bongo_cat_platform_pointer_local(BongoCatPlatform *platform, double screen_x,

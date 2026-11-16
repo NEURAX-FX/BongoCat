@@ -11,6 +11,13 @@ void bongo_cat_app_drain_input(BongoCatApp *app, bool allow_shortcuts) {
     BongoCatInputEvent event;
     while (bongo_cat_input_pop(&app->input, &event)) {
         if (app->smoke_ignore_global_input) continue;
+        // Wayland keyboard activity is for the model, never shortcuts or the input audit.
+        if (event.kind == BONGO_CAT_INPUT_MODEL_KEY_DOWN || event.kind == BONGO_CAT_INPUT_MODEL_KEY_UP) {
+            event.kind = event.kind == BONGO_CAT_INPUT_MODEL_KEY_DOWN ?
+                BONGO_CAT_INPUT_KEY_DOWN : BONGO_CAT_INPUT_KEY_UP;
+            bongo_cat_app_apply_input(app, &event);
+            continue;
+        }
         if (app->smoke_input_audit) {
             char path[BONGO_CAT_PATH_CAP];
             bongo_cat_path_join(path, sizeof(path), app->state_root,

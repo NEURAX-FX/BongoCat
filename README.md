@@ -77,13 +77,16 @@ Run the commands below from the project root (the directory containing
   supported for the Cubism SDK.
 - **macOS:** Xcode Command Line Tools, CMake, and Ninja. Select an architecture
   with `CMAKE_OSX_ARCHITECTURES` when it differs from the host default.
-- **Linux (Debian/Ubuntu):** GCC or Clang, Ninja, and the OpenGL/X11 headers:
+- **Linux (Debian/Ubuntu):** GCC or Clang, Ninja, OpenGL/X11 headers, Fontconfig, and HarfBuzz Subset **13.0 or newer**:
 
   ```bash
   sudo apt-get update
-  sudo apt-get install -y build-essential cmake ninja-build \
-    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev libfontconfig1-dev fonts-noto-cjk
+  sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
+    libfontconfig1-dev libharfbuzz-dev fonts-noto-cjk
   ```
+
+  Preferences use Fontconfig's `sans-serif` match for the UI language; no font paths need configuring. HarfBuzz prepares collection faces and named variable-font instances for the atlas. Older distributions may need a newer `harfbuzz-subset` than the one in their repositories.
 
 ### 🔧 Configure and Build
 
@@ -333,6 +336,23 @@ is performed, it only requests public release metadata; it does not send input,
 configuration, or usage data.
 
 ### Linux Wayland Input
+
+On niri a build configured with `-DBONGO_CAT_WAYLAND_INPUT=ON` can use the
+session's keyboard accessibility interface and ScreenCast portal. Build
+dependencies are `libsystemd`, `gio-unix-2.0`, and `libpipewire-0.3`. Both
+features are off unless enabled separately at launch:
+
+```sh
+SDL_VIDEO_DRIVER=wayland BONGOCAT_WAYLAND_KEYS=1 BONGOCAT_WAYLAND_CURSOR=1 ./BongoCat
+```
+
+Choose a keyboard-capable model (e.g. standard). The pet uses physical key
+press/release state to select that model's keycap textures, not typed text.
+Visible keycaps can reveal sensitive keys: hide the pet or quit before typing
+a password. Hiding stops this keyboard watcher and closes cursor sharing.
+Cursor following requires selecting one monitor in the system sharing dialog;
+the app processes cursor metadata, not screen pixels. A canceled or stopped
+share is not requested again until the next launch.
 
 X11 uses XInput2 by default. Experimental evdev input for Wayland is off by
 default. After reviewing [the input permission risks](SECURITY.md#linux-input),

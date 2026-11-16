@@ -4,10 +4,7 @@
 #include <string.h>
 
 bool bongo_cat_ui_font_atlas_reload(BongoCatUIBackend *ui,
-    const char *body_path, const char *body_fallback_path,
-    const char *body_korean_fallback_path, const char *heading_path,
-    const char *heading_fallback_path,
-    const char *heading_korean_fallback_path,
+    const BongoCatUIFontFaces *faces,
     const nk_rune *glyph_ranges, float raster_scale) {
     if (!ui) return false;
     if (ui->frame_building) {
@@ -18,9 +15,7 @@ bool bongo_cat_ui_font_atlas_reload(BongoCatUIBackend *ui,
     BongoCatUIBackend next;
     memset(&next, 0, sizeof(next));
     if (!nk_init_default(&next.context, NULL)) return false;
-    bool created = bongo_cat_ui_font_atlas_create(&next, body_path,
-        body_fallback_path, body_korean_fallback_path, heading_path,
-        heading_fallback_path, heading_korean_fallback_path, glyph_ranges,
+    bool created = bongo_cat_ui_font_atlas_create(&next, faces, glyph_ranges,
         raster_scale);
     nk_free(&next.context);
     if (!created) {
