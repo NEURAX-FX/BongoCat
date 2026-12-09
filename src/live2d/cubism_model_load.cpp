@@ -3,9 +3,11 @@
 #include "bongo_cat/file.h"
 #include "bongo_cat/image.h"
 
+#include <Effect/CubismBreath.hpp>
 #include <Effect/CubismEyeBlink.hpp>
 #include <Id/CubismIdManager.hpp>
 #include <Motion/CubismExpressionUpdater.hpp>
+#include <Motion/CubismBreathUpdater.hpp>
 #include <Motion/CubismExpressionMotionManager.hpp>
 #include <Motion/CubismEyeBlinkUpdater.hpp>
 #include <Motion/CubismMotion.hpp>
@@ -13,16 +15,27 @@
 #include <Motion/CubismPoseUpdater.hpp>
 #include <Motion/ICubismUpdater.hpp>
 #include <Physics/CubismPhysics.hpp>
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <new>
-#include <utility>
-#include <yyjson.h>
 
 namespace bongo_cat {
+
+struct TextureProgressContext {
+    BongoCatLive2DLoadProgress callback;
+    void *userdata;
+    float start;
+    float span;
+};
+
+static void texture_progress(void *userdata, float progress) {
+    auto *context = static_cast<TextureProgressContext *>(userdata);
+    if (context && context->callback)
+        context->callback(context->userdata,
+            context->start + context->span * progress);
+}
 
 NativeModel::NativeModel() {
     _mocConsistency = true;
@@ -61,7 +74,8 @@ std::string NativeModel::path(const char *relative) const {
 }
 
 bool NativeModel::load(const char *directory, const char *setting_file,
-    bool direct_textures, BongoCatError *error) {
+    bool direct_textures, BongoCatLive2DLoadProgress progress, void *userdata,
+    BongoCatError *error) {
     if (!directory || !setting_file) return false;
     visual_state_ready_ = false;
     visual_state_ = BongoCatLive2DVisualState{};
@@ -75,6 +89,7 @@ bool NativeModel::load(const char *directory, const char *setting_file,
         return false;
     }
     if (!validate_model_setting_json(json, setting_file, error)) return false;
+    if (progress) progress(userdata, .10f);
     setting_ = new(std::nothrow)
         Csm::CubismModelSettingJson(json.data(), (Csm::csmSizeInt)json.size());
     if (!setting_) {
@@ -82,13 +97,17 @@ bool NativeModel::load(const char *directory, const char *setting_file,
         return false;
     }
     if (!load_model(error)) return false;
+    if (progress) progress(userdata, .25f);
     load_expressions();
+    if (progress) progress(userdata, .31f);
     load_effects();
-    load_motions();
+    if (progress) progress(userdata, .35f);
+    load_motions(progress, userdata);
     Csm::csmMap<Csm::csmString, Csm::csmFloat32> layout;
     setting_->GetLayoutMap(layout);
     _modelMatrix->SetupFromLayout(layout);
-    _model->SaveParameters();
+    save_parameters();
+    if (progress) progress(userdata, .49f);
     return true;
 }
 bool NativeModel::load_model(BongoCatError *error) {
@@ -103,8 +122,13 @@ bool NativeModel::load_model(BongoCatError *error) {
         bongo_cat_error_set(error, BONGO_CAT_ERROR_CUBISM, "Cubism rejected moc3: %s", name);
         return false;
     }
-    pending_parameter_values_.resize((size_t)_model->GetParameterCount());
-    pending_parameters_.resize((size_t)_model->GetParameterCount());
+    const size_t parameter_count = (size_t)_model->GetParameterCount();
+    parameter_override_values_.assign(parameter_count, 0.0f);
+    parameter_baseline_values_.resize(parameter_count);
+    parameter_overrides_.assign(parameter_count, 0);
+    for (size_t i = 0; i < parameter_count; ++i)
+        parameter_baseline_values_[i] = _model->GetParameterValue((int)i);
+    parameter_overrides_applied_ = false;
     return true;
 }
 void NativeModel::load_expressions() {
@@ -115,7 +139,8 @@ void NativeModel::load_expressions() {
         if (bytes.empty()) continue;
         Csm::ACubismMotion *motion = LoadExpression(bytes.data(),
             (Csm::csmSizeInt)bytes.size(), name);
-        if (!motion) continue; expressions_[name] = motion;
+        if (!motion) continue;
+        expressions_[name] = motion;
         expression_names_[(size_t)i] = name;
     }
     if (!expressions_.empty())
@@ -141,6 +166,25 @@ void NativeModel::load_effects() {
     }
     viewer_look_ = CSM_NEW ViewerLookUpdater(*_model);
     _updateScheduler.AddUpdatableList(viewer_look_);
+    _breath = Csm::CubismBreath::Create();
+    if (_breath) {
+        Csm::csmVector<Csm::CubismBreath::BreathParameterData> parameters;
+        Csm::CubismIdManager *ids = Csm::CubismFramework::GetIdManager();
+        parameters.PushBack(Csm::CubismBreath::BreathParameterData(
+            ids->GetId("ParamAngleX"), 0.0f, 15.0f, 6.5345f, 0.5f));
+        parameters.PushBack(Csm::CubismBreath::BreathParameterData(
+            ids->GetId("ParamAngleY"), 0.0f, 8.0f, 3.5345f, 0.5f));
+        parameters.PushBack(Csm::CubismBreath::BreathParameterData(
+            ids->GetId("ParamAngleZ"), 0.0f, 10.0f, 5.5345f, 0.5f));
+        parameters.PushBack(Csm::CubismBreath::BreathParameterData(
+            ids->GetId("ParamBodyAngleX"), 0.0f, 4.0f, 15.5345f, 0.5f));
+        parameters.PushBack(Csm::CubismBreath::BreathParameterData(
+            ids->GetId("ParamBreath"), 0.5f, 0.5f, 3.2345f, 0.5f));
+        _breath->SetParameters(parameters);
+        _updateScheduler.AddUpdatableList(
+            CSM_NEW Csm::CubismBreathUpdater(*_breath));
+    }
+    add_parameter_override_updater();
     for (int i = 0; i < setting_->GetEyeBlinkParameterCount(); ++i)
         eye_blink_ids_.PushBack(setting_->GetEyeBlinkParameterId(i));
     for (int i = 0; i < setting_->GetLipSyncParameterCount(); ++i)
@@ -153,11 +197,24 @@ void NativeModel::load_effects() {
     _updateScheduler.SortUpdatableList();
 }
 
-void NativeModel::load_motions() {
+void NativeModel::load_motions(BongoCatLive2DLoadProgress progress,
+    void *userdata) {
     idle_motion_keys_.clear();
+    motion_signatures_.clear();
+    motion_states_.clear();
+    motion_toggle_partners_.clear();
+    motion_toggle_owners_.clear();
+    selected_motion_keys_.clear();
+    clear_motion_runs();
+    int total = 0, completed = 0;
+    for (int group_index = 0; group_index < setting_->GetMotionGroupCount();
+        ++group_index)
+        total += setting_->GetMotionCount(setting_->GetMotionGroupName(group_index));
     for (int group_index = 0; group_index < setting_->GetMotionGroupCount(); ++group_index) {
         const char *group = setting_->GetMotionGroupName(group_index);
         for (int i = 0; i < setting_->GetMotionCount(group); ++i) {
+            if (progress) progress(userdata, .35f + .14f *
+                (float)(++completed) / (float)(total > 0 ? total : 1));
             auto bytes = read(path(setting_->GetMotionFileName(group, i)));
             if (bytes.empty()) continue;
             std::string key = std::string(group) + "_" + std::to_string(i);
@@ -167,81 +224,44 @@ void NativeModel::load_motions() {
             if (!motion) continue;
             motion->SetEffectIds(eye_blink_ids_, lip_sync_ids_);
             motions_[key] = motion;
+            load_motion_state(key, group, i, bytes);
             if (std::strcmp(group, "Idle") == 0) idle_motion_keys_.push_back(key);
-            size_t suffix = std::strlen(group);
-            if (suffix >= 5 && std::strcmp(group + suffix - 5, "_lock") == 0)
-                load_lock_motion(key, bytes);
         }
     }
+    pair_motion_states();
     _motionManager->StopAllMotions();
 }
 
-void NativeModel::load_lock_motion(const std::string &key,
-    const std::vector<unsigned char> &bytes) {
-    yyjson_doc *document = yyjson_read(
-        reinterpret_cast<const char *>(bytes.data()), bytes.size(), 0);
-    yyjson_val *root = document ? yyjson_doc_get_root(document) : nullptr;
-    yyjson_val *curves = yyjson_is_obj(root) ? yyjson_obj_get(root, "Curves") : nullptr;
-    LockMotion lock;
-    size_t index, count;
-    yyjson_val *curve;
-    if (yyjson_is_arr(curves)) yyjson_arr_foreach(curves, index, count, curve) {
-        const char *target = yyjson_get_str(yyjson_obj_get(curve, "Target"));
-        const char *id = yyjson_get_str(yyjson_obj_get(curve, "Id"));
-        if (!target || std::strcmp(target, "Parameter") != 0 || !id) continue;
-        Csm::CubismIdHandle handle = Csm::CubismFramework::GetIdManager()->GetId(id);
-        int parameter = _model->GetParameterIndex(handle);
-        if (parameter < 0 || parameter >= _model->GetParameterCount()) continue;
-        if (std::find(lock.parameters.begin(), lock.parameters.end(), parameter) ==
-            lock.parameters.end()) lock.parameters.push_back(parameter);
-    }
-    if (document) yyjson_doc_free(document);
-    if (!lock.parameters.empty()) lock_motions_[key] = std::move(lock);
-}
-
-bool NativeModel::load_textures(BongoCatError *error) {
+bool NativeModel::load_textures(BongoCatError *error,
+    BongoCatLive2DLoadProgress progress, void *userdata) {
     release_textures();
-    textures_.assign((size_t)setting_->GetTextureCount(), 0);
-    texture_alpha_.assign((size_t)setting_->GetTextureCount(), {});
-    for (int i = 0; i < setting_->GetTextureCount(); ++i) {
+    int count = setting_->GetTextureCount();
+    textures_.assign((size_t)count, 0);
+    texture_alpha_.assign((size_t)count, {});
+    TextureProgressContext texture_context = {progress, userdata, .50f,
+        .45f / (float)(count > 0 ? count : 1)};
+    for (int i = 0; i < count; ++i) {
+        texture_context.start = .50f + .45f * (float)i /
+            (float)(count > 0 ? count : 1);
         textures_[(size_t)i] = bongo_cat_image_texture_model(
             path(setting_->GetTextureFileName(i)).c_str(), direct_textures_,
-            nullptr, nullptr, &texture_alpha_[(size_t)i], error);
+            nullptr, nullptr, &texture_alpha_[(size_t)i],
+            progress ? texture_progress : nullptr, &texture_context, error);
         if (!textures_[(size_t)i]) {
             release_textures();
             return false;
         }
+        if (progress) progress(userdata, .50f + .45f * (float)(i + 1) /
+            (float)(count > 0 ? count : 1));
     }
+    prepare_expression_frame();
     release_renderer();
-    CreateRenderer((Csm::csmUint32)width_, (Csm::csmUint32)height_);
+    if (!create_renderer(error)) {
+        release_textures();
+        return false;
+    }
     renderer_width_ = width_;
     renderer_height_ = height_;
-    bind_textures();
     return true;
 }
-void NativeModel::release_textures() {
-    if (!textures_.empty())
-        glDeleteTextures((GLsizei)textures_.size(), textures_.data());
-    textures_.clear();
-    texture_alpha_.clear();
-}
-void NativeModel::release_renderer() {
-    DeleteRenderer();
-    renderer_width_ = 0;
-    renderer_height_ = 0;
-}
-
-void NativeModel::release_render_resources() {
-    release_textures();
-    release_renderer();
-}
-
-void NativeModel::bind_textures() {
-    auto *renderer = GetRenderer<Csm::Rendering::CubismRenderer_OpenGLES2>();
-    if (!renderer) return;
-    for (size_t i = 0; i < textures_.size(); ++i)
-        if (textures_[i]) renderer->BindTexture((Csm::csmInt32)i, textures_[i]);
-    renderer->IsPremultipliedAlpha(false);
-}
-
 } // namespace bongo_cat

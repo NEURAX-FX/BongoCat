@@ -1,10 +1,29 @@
 #include "cubism_model.hpp"
 
+#include <Motion/CubismExpressionMotion.hpp>
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <limits>
 
 namespace bongo_cat {
+
+bool NativeModel::canvas_size(int *width, int *height) const {
+    if (!_model || !width || !height) return false;
+    const float canvas_width = _model->GetCanvasWidthPixel();
+    const float canvas_height = _model->GetCanvasHeightPixel();
+    const float maximum = (float)std::numeric_limits<int>::max();
+    if (!std::isfinite(canvas_width) || !std::isfinite(canvas_height) ||
+        canvas_width <= 0.0f || canvas_height <= 0.0f ||
+        canvas_width > maximum || canvas_height > maximum)
+        return false;
+    const int rounded_width = (int)std::lround(canvas_width);
+    const int rounded_height = (int)std::lround(canvas_height);
+    if (rounded_width <= 0 || rounded_height <= 0) return false;
+    *width = rounded_width;
+    *height = rounded_height;
+    return true;
+}
 
 NativeModel::ModelBounds NativeModel::capture_visible_bounds() const {
     ModelBounds bounds;
@@ -68,9 +87,10 @@ NativeModel::ModelBounds NativeModel::capture_visible_bounds() const {
             drawable.bounds.min_x - anchor.bounds.max_x, 0.0f});
         float dy = std::max({anchor.bounds.min_y - drawable.bounds.max_y,
             drawable.bounds.min_y - anchor.bounds.max_y, 0.0f});
-        bool nearby = dx <= padding && dy <= padding;
+        bool within_padding = dx <= padding && dy <= padding;
         bool major = drawable.area >= anchor.area * 0.05f;
-        if (drawable.area < anchor.area * 0.0005f || (!nearby && !major)) continue;
+        if (drawable.area < anchor.area * 0.0005f ||
+            (!within_padding && !major)) continue;
         bounds.min_x = std::min(bounds.min_x, drawable.bounds.min_x);
         bounds.min_y = std::min(bounds.min_y, drawable.bounds.min_y);
         bounds.max_x = std::max(bounds.max_x, drawable.bounds.max_x);
@@ -79,39 +99,108 @@ NativeModel::ModelBounds NativeModel::capture_visible_bounds() const {
     return bounds;
 }
 
-void NativeModel::record_visible_state(Csm::CubismMatrix44 &projection) {
-    visual_state_.drawable_count = _model->GetDrawableCount();
-    for (int i = 0; i < _model->GetDrawableCount(); ++i) {
-        if (_model->GetDrawableDynamicFlagIsVisible(i) &&
-            _model->GetDrawableOpacity(i) > 0.001f)
-            ++visual_state_.drawable_visible;
-        if (_model->GetDrawableDynamicFlagVertexPositionsDidChange(i))
-            ++visual_state_.drawable_vertex_changed;
-    }
-    visual_state_.offscreen_count = _model->GetOffscreenCount();
-    for (int i = 0; i < _model->GetOffscreenCount(); ++i)
-        if (_model->GetOffscreenOpacity(i) > 0.001f)
-            ++visual_state_.offscreen_positive;
-    visual_state_.part_count = _model->GetPartCount();
-    for (int i = 0; i < _model->GetPartCount(); ++i)
-        if (_model->GetPartOpacity(i) > 0.001f) ++visual_state_.part_positive;
-    ModelBounds bounds = capture_visible_bounds();
-    if (!bounds.valid) return;
-    float x0 = projection.TransformX(bounds.min_x);
-    float x1 = projection.TransformX(bounds.max_x);
-    float y0 = projection.TransformY(bounds.min_y);
-    float y1 = projection.TransformY(bounds.max_y);
-    visual_state_.visible_min_x = std::min(x0, x1);
-    visual_state_.visible_max_x = std::max(x0, x1);
-    visual_state_.visible_min_y = std::min(y0, y1);
-    visual_state_.visible_max_y = std::max(y0, y1);
-    visual_state_.visible = true;
+static float frame_margin(float overflow, float padding) {
+    /* Tiny mathematical overhangs are common at transparent mesh edges and
+       do not produce visible clipping. */
+    return overflow > 0.03f ? (overflow + padding) * 0.5f : 0.0f;
 }
 
-bool NativeModel::visual_state(BongoCatLive2DVisualState *state) const {
-    if (!state || !visual_state_ready_) return false;
-    *state = visual_state_;
-    return true;
+void NativeModel::prepare_expression_frame() {
+    frame_ = BongoCatLive2DFrame{};
+    /* Mver models have authored background/input layers in the same canvas;
+       changing their viewport would break that compatibility contract. */
+    if (!_model || render_options_.mver_projection) {
+        update_viewport();
+        return;
+    }
+    const int parameter_count = _model->GetParameterCount();
+    std::vector<float> base((size_t)parameter_count);
+    for (int i = 0; i < parameter_count; ++i)
+        base[(size_t)i] = _model->GetParameterValue(i);
+
+    _model->Update();
+    ModelBounds envelope = capture_visible_bounds();
+    auto include = [&envelope](const ModelBounds &source) {
+        if (!source.valid) return;
+        if (!envelope.valid) {
+            envelope = source;
+            return;
+        }
+        envelope.min_x = std::min(envelope.min_x, source.min_x);
+        envelope.min_y = std::min(envelope.min_y, source.min_y);
+        envelope.max_x = std::max(envelope.max_x, source.max_x);
+        envelope.max_y = std::max(envelope.max_y, source.max_y);
+    };
+    for (size_t i = 0; i < expression_names_.size(); ++i) {
+        auto found = expressions_.find(expression_names_[i]);
+        if (found == expressions_.end()) continue;
+        for (int parameter = 0; parameter < parameter_count; ++parameter)
+            _model->SetParameterValue(parameter, base[(size_t)parameter]);
+        auto *expression = static_cast<Csm::CubismExpressionMotion *>(
+            found->second);
+        const auto parameters = expression->GetExpressionParameters();
+        for (Csm::csmUint32 parameter = 0;
+            parameter < parameters.GetSize(); ++parameter) {
+            const auto &value = parameters[parameter];
+            int index = _model->GetParameterIndex(value.ParameterId);
+            if (index < 0 || index >= parameter_count) continue;
+            switch (value.BlendType) {
+            case Csm::CubismExpressionMotion::Additive:
+                _model->AddParameterValue(index, value.Value);
+                break;
+            case Csm::CubismExpressionMotion::Multiply:
+                _model->MultiplyParameterValue(index, value.Value);
+                break;
+            case Csm::CubismExpressionMotion::Overwrite:
+                _model->SetParameterValue(index, value.Value);
+                break;
+            }
+        }
+        _model->Update();
+        include(capture_visible_bounds());
+    }
+    for (int parameter = 0; parameter < parameter_count; ++parameter)
+        _model->SetParameterValue(parameter, base[(size_t)parameter]);
+    _model->Update();
+
+    int reference_width = 0, reference_height = 0;
+    if (render_options_.mver_projection) {
+        reference_width = render_options_.reference_width;
+        reference_height = render_options_.reference_height;
+    }
+    if ((reference_width <= 0 || reference_height <= 0) &&
+        !canvas_size(&reference_width, &reference_height)) {
+        update_viewport();
+        return;
+    }
+    if (!envelope.valid) {
+        update_viewport();
+        return;
+    }
+    Csm::CubismMatrix44 projection;
+    build_projection(projection, reference_width, reference_height);
+    float x0 = projection.TransformX(envelope.min_x);
+    float x1 = projection.TransformX(envelope.max_x);
+    float y0 = projection.TransformY(envelope.min_y);
+    float y1 = projection.TransformY(envelope.max_y);
+    float min_x = std::min(x0, x1), max_x = std::max(x0, x1);
+    float min_y = std::min(y0, y1), max_y = std::max(y0, y1);
+    if (!std::isfinite(min_x) || !std::isfinite(max_x) ||
+        !std::isfinite(min_y) || !std::isfinite(max_y)) {
+        update_viewport();
+        return;
+    }
+    float span = std::max(max_x - min_x, max_y - min_y);
+    float padding = std::max(0.04f, std::min(0.16f, span * 0.05f));
+    float horizontal = std::max(
+        frame_margin(-1.0f - min_x, padding),
+        frame_margin(max_x - 1.0f, padding));
+    /* Mirroring can move either horizontal overhang to the opposite side. */
+    frame_.left = horizontal;
+    frame_.right = horizontal;
+    frame_.bottom = frame_margin(-1.0f - min_y, padding);
+    frame_.top = frame_margin(max_y - 1.0f, padding);
+    update_viewport();
 }
 
 } // namespace bongo_cat

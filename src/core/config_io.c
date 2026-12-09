@@ -1,177 +1,272 @@
 #include "config_internal.h"
 #include "bongo_cat/path.h"
 
-#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#define PREFERENCES_FORMAT "bongo-cat/preferences"
+#define SETTINGS_FORMAT "bongocat/settings"
+#define type_error(error, field, expected) bongo_cat_config_type_error( \
+    "Settings", error, field, expected)
+#define read_value(object, key, target, error) bongo_cat_config_read_value( \
+    "Settings", object, key, target, error)
+#define read_object(object, key, target, error) bongo_cat_config_read_object( \
+    "Settings", object, key, target, error)
+#define read_array(object, key, target, error) bongo_cat_config_read_array( \
+    "Settings", object, key, target, error)
+#define read_bool(object, key, target, error) bongo_cat_config_read_bool( \
+    "Settings", object, key, target, error)
+#define read_int(object, key, target, error) bongo_cat_config_read_int( \
+    "Settings", object, key, target, false, error)
+#define read_float(object, key, target, error) bongo_cat_config_read_float( \
+    "Settings", object, key, target, error)
+#define read_string(object, key, target, length, error) \
+    bongo_cat_config_read_string( \
+        "Settings", object, key, target, length, error)
+#define read_text(object, key, target, capacity, error) \
+    bongo_cat_config_read_text( \
+        "Settings", object, key, target, capacity, error)
+#define copy_text(target, capacity, value, length, field, error) \
+    bongo_cat_config_copy_text( \
+        "Settings", target, capacity, value, length, field, error)
 
-static bool get_bool(yyjson_val *obj, const char *key, bool fallback) {
-    yyjson_val *value = yyjson_obj_get(obj, key);
-    return yyjson_is_bool(value) ? yyjson_get_bool(value) : fallback;
-}
-static int get_int(yyjson_val *obj, const char *key, int fallback) {
-    yyjson_val *value = yyjson_obj_get(obj, key);
-    return yyjson_is_num(value) ? (int)yyjson_get_sint(value) : fallback;
-}
-static float get_float(yyjson_val *obj, const char *key, float fallback) {
-    yyjson_val *value = yyjson_obj_get(obj, key);
-    return yyjson_is_num(value) ? (float)yyjson_get_num(value) : fallback;
-}
-static const char *get_string(yyjson_val *obj, const char *key) {
-    yyjson_val *value = yyjson_obj_get(obj, key);
-    return yyjson_is_str(value) ? yyjson_get_str(value) : NULL;
-}
-static void copy_string(char *target, size_t capacity, const char *value) {
-    if (value) snprintf(target, capacity, "%s", value);
-}
-static BongoCatTheme parse_theme(const char *value) {
-    if (value && strcmp(value, "light") == 0) return BONGO_CAT_THEME_LIGHT;
-    if (value && strcmp(value, "dark") == 0) return BONGO_CAT_THEME_DARK;
-    return BONGO_CAT_THEME_AUTO;
-}
-static BongoCatLanguage parse_language(const char *value) {
-    if (value) for (int i = 0; i < BONGO_CAT_LANG_COUNT; ++i)
-        if (strcmp(value, bongo_cat_language_name((BongoCatLanguage)i)) == 0)
-            return (BongoCatLanguage)i;
-    return BONGO_CAT_LANG_EN_US;
+static bool parse_theme(const char *value, BongoCatTheme *target) {
+    if (!strcmp(value, "auto")) *target = BONGO_CAT_THEME_AUTO;
+    else if (!strcmp(value, "light")) *target = BONGO_CAT_THEME_LIGHT;
+    else if (!strcmp(value, "dark")) *target = BONGO_CAT_THEME_DARK;
+    else return false;
+    return true;
 }
 
-static void read_model(yyjson_val *obj, BongoCatModelOptions *value) {
-    if (!yyjson_is_obj(obj)) return;
-    value->mirror = get_bool(obj, "mirror", value->mirror);
-    value->mouse_mirror = get_bool(obj, "mouseMirror", value->mouse_mirror);
-    value->mouse_centered = get_bool(obj, "mouseCenterTracking", value->mouse_centered);
-    value->ignore_mouse = get_bool(obj, "ignoreMouse", value->ignore_mouse);
-    value->auto_release_seconds = get_float(obj, "autoReleaseDelay", value->auto_release_seconds);
-    value->max_fps = get_int(obj, "maxFPS", value->max_fps);
+static bool parse_background_color(const char *value,
+    BongoCatObsBackgroundColor *target) {
+    for (int i = 0; i < BONGO_CAT_OBS_BACKGROUND_COLOR_COUNT; ++i)
+        if (!strcmp(value, bongo_cat_obs_background_color_name(
+                (BongoCatObsBackgroundColor)i))) {
+            *target = (BongoCatObsBackgroundColor)i;
+            return true;
+        }
+    return false;
 }
-static void read_window(yyjson_val *obj, BongoCatWindowOptions *value) {
-    if (!yyjson_is_obj(obj)) return;
-    value->pass_through = get_bool(obj, "passThrough", value->pass_through);
-    value->always_on_top = get_bool(obj, "alwaysOnTop", value->always_on_top);
-    value->hide_on_hover = get_bool(obj, "hideOnHover", value->hide_on_hover);
-    value->keep_in_screen = get_bool(obj, "keepInScreen", value->keep_in_screen);
-    value->hide_delay_seconds = get_float(obj, "hideOnHoverDelay", value->hide_delay_seconds);
+
+static bool read_model(yyjson_val *object, BongoCatModelPreferences *value,
+    BongoCatError *error) {
+    return read_bool(object, "multiplePets", &value->multiple_pets, error) &&
+        read_bool(object, "modelMirrored", &value->mirror, error) &&
+        read_bool(object, "pointerMirrored", &value->mouse_mirror, error) &&
+        read_bool(object, "centerPointerTracking", &value->mouse_centered,
+            error) &&
+        read_bool(object, "ignorePointerInput", &value->ignore_mouse, error) &&
+        read_int(object, "maximumFps", &value->max_fps, error);
 }
-static void read_app(yyjson_val *obj, BongoCatAppOptions *value) {
-    if (!yyjson_is_obj(obj)) return;
-    value->autostart = get_bool(obj, "autostart", value->autostart);
-    value->tray_visible = get_bool(obj, "trayVisible", value->tray_visible);
-    value->theme = parse_theme(get_string(obj, "theme"));
-    value->language = parse_language(get_string(obj, "language"));
+
+static bool read_window(yyjson_val *object, BongoCatWindowPreferences *value,
+    BongoCatError *error) {
+    if (!read_bool(object, "clickThrough", &value->pass_through, error) ||
+        !read_bool(object, "alwaysOnTop", &value->always_on_top, error) ||
+        !read_bool(object, "hideOnPointerOver", &value->hide_on_hover, error) ||
+        !read_bool(object, "keepOnScreen", &value->keep_in_screen, error) ||
+        !read_bool(object, "captureBackground", &value->obs_background,
+            error) ||
+        !read_bool(object, "randomExpression", &value->random_expression,
+            error) ||
+        !read_float(object, "hideDelaySeconds", &value->hide_delay_seconds,
+            error) ||
+        !read_float(object, "randomExpressionIntervalSeconds",
+            &value->random_expression_interval_seconds,
+            error)) return false;
+    const char *color;
+    size_t length;
+    if (!read_string(object, "captureBackgroundColor", &color, &length,
+            error)) return false;
+    (void)length;
+    if (color && !parse_background_color(color, &value->obs_background_color))
+        return type_error(error, "captureBackgroundColor",
+            "a supported color string");
+    return true;
 }
-static void read_shortcuts(yyjson_val *obj, BongoCatShortcutOptions *value) {
-    if (!yyjson_is_obj(obj)) return;
-    copy_string(value->visible_cat, sizeof(value->visible_cat), get_string(obj, "visibleCat"));
-    copy_string(value->visible_preferences, sizeof(value->visible_preferences),
-        get_string(obj, "visiblePreference"));
-    copy_string(value->mirror, sizeof(value->mirror), get_string(obj, "mirrorMode"));
-    copy_string(value->pass_through, sizeof(value->pass_through), get_string(obj, "penetrable"));
-    copy_string(value->always_on_top, sizeof(value->always_on_top), get_string(obj, "alwaysOnTop"));
+
+static bool read_app(yyjson_val *object, BongoCatApplicationPreferences *value,
+    BongoCatError *error) {
+    if (!read_bool(object, "launchAtLogin", &value->autostart, error) ||
+        !read_bool(object, "showTrayIcon", &value->tray_visible, error))
+        return false;
+    const char *text;
+    size_t length;
+    if (!read_string(object, "theme", &text, &length, error)) return false;
+    (void)length;
+    if (text && !parse_theme(text, &value->theme))
+        return type_error(error, "theme", "auto, light, or dark");
+    if (!read_string(object, "language", &text, &length, error)) return false;
+    if (text && !bongo_cat_language_parse(text, &value->language))
+        return type_error(error, "language", "a supported locale string");
+    return true;
 }
-static void read_behaviors(yyjson_val *array, BongoCatConfig *config) {
-    if (!yyjson_is_arr(array)) return;
-    config->behavior_shortcut_count = 0;
-    size_t index, count; yyjson_val *item;
+
+static bool read_shortcuts(yyjson_val *object,
+    BongoCatShortcutPreferences *value, BongoCatError *error) {
+    return read_text(object, "toggleVisibility", value->toggle_pet_visibility,
+            sizeof(value->toggle_pet_visibility), error) &&
+        read_text(object, "openSettings", value->visible_preferences,
+            sizeof(value->visible_preferences), error) &&
+        read_text(object, "toggleModelMirror", value->mirror,
+            sizeof(value->mirror), error) &&
+        read_text(object, "toggleClickThrough", value->pass_through,
+            sizeof(value->pass_through), error) &&
+        read_text(object, "toggleAlwaysOnTop", value->always_on_top,
+            sizeof(value->always_on_top), error);
+}
+
+static bool read_behaviors(yyjson_val *array, BongoCatSettings *settings,
+    BongoCatError *error) {
+    if (!array) return true;
+    if (yyjson_arr_size(array) > BONGO_CAT_BEHAVIOR_BINDING_CAP)
+        return type_error(error, "behaviorOverrides", "a smaller array");
+    settings->behavior_shortcut_count = 0;
+    size_t index, count;
+    yyjson_val *item;
     yyjson_arr_foreach(array, index, count, item) {
-        const char *id = get_string(item, "id");
-        const char *shortcut = get_string(item, "shortcut");
-        const char *label = get_string(item, "label");
-        if (!id || (!shortcut && !label) ||
-            config->behavior_shortcut_count >= BONGO_CAT_BEHAVIOR_CAP)
-            continue;
-        BongoCatBehaviorShortcut *entry =
-            &config->behavior_shortcuts[config->behavior_shortcut_count++];
-        copy_string(entry->id, sizeof(entry->id), id);
-        copy_string(entry->shortcut, sizeof(entry->shortcut), shortcut);
-        copy_string(entry->label, sizeof(entry->label), label);
+        if (!yyjson_is_obj(item))
+            return type_error(error, "behaviorOverrides[]", "an object");
+        const char *id, *shortcut, *label;
+        size_t id_length, shortcut_length, label_length;
+        if (!read_string(item, "behaviorId", &id, &id_length, error) ||
+            !read_string(item, "shortcut", &shortcut, &shortcut_length,
+                error) ||
+            !read_string(item, "displayName", &label, &label_length, error))
+            return false;
+        if (!id || !id_length)
+            return type_error(error, "behaviorId", "a non-empty string");
+        BongoCatBehaviorShortcut *entry = &settings->behavior_shortcuts[
+            settings->behavior_shortcut_count++];
+        memset(entry, 0, sizeof(*entry));
+        if (!copy_text(entry->id, sizeof(entry->id), id, id_length,
+                "behaviorId", error) ||
+            !copy_text(entry->shortcut, sizeof(entry->shortcut), shortcut,
+                shortcut_length, "shortcut", error) ||
+            !copy_text(entry->label, sizeof(entry->label), label,
+                label_length, "displayName", error)) return false;
     }
+    return true;
 }
 
-BongoCatResult bongo_cat_preferences_load(const char *path,
-    BongoCatConfig *config, BongoCatError *error) {
-    if (!path || !config) return BONGO_CAT_ERROR_ARGUMENT;
-    if (!bongo_cat_path_is_file(path)) return BONGO_CAT_OK;
-    yyjson_doc *document = bongo_cat_config_read_document(path, PREFERENCES_FORMAT, error);
-    if (!document) return BONGO_CAT_ERROR_FORMAT;
-    BongoCatConfig loaded = *config;
-    yyjson_val *root = yyjson_doc_get_root(document);
-    read_model(yyjson_obj_get(root, "model"), &loaded.model);
-    read_window(yyjson_obj_get(root, "window"), &loaded.window);
-    read_app(yyjson_obj_get(root, "app"), &loaded.app);
-    read_shortcuts(yyjson_obj_get(root, "shortcuts"), &loaded.shortcuts);
-    read_behaviors(yyjson_obj_get(root, "behaviorShortcuts"), &loaded);
-    yyjson_doc_free(document);
-    bongo_cat_config_validate(&loaded);
-    *config = loaded;
+static bool read_model_labels(yyjson_val *array, BongoCatSettings *settings,
+    BongoCatError *error) {
+    if (!array) return true;
+    if (yyjson_arr_size(array) > BONGO_CAT_MODEL_CAP)
+        return type_error(error, "modelOverrides", "a smaller array");
+    settings->model_label_count = 0;
+    size_t index, count;
+    yyjson_val *item;
+    yyjson_arr_foreach(array, index, count, item) {
+        if (!yyjson_is_obj(item))
+            return type_error(error, "modelOverrides[]", "an object");
+        const char *id, *label;
+        size_t id_length, label_length;
+        if (!read_string(item, "modelId", &id, &id_length, error) ||
+            !read_string(item, "displayName", &label, &label_length, error))
+            return false;
+        if (!id || !id_length || !label || !label_length)
+            return type_error(error, "modelOverrides[]",
+                "non-empty modelId and displayName strings");
+        BongoCatModelLabel *entry =
+            &settings->model_labels[settings->model_label_count++];
+        memset(entry, 0, sizeof(*entry));
+        if (!copy_text(entry->id, sizeof(entry->id), id, id_length,
+                "modelId", error) ||
+            !copy_text(entry->label, sizeof(entry->label), label,
+                label_length, "displayName", error)) return false;
+    }
+    return true;
+}
+
+static bool read_removed_models(yyjson_val *array, BongoCatSettings *settings,
+    BongoCatError *error) {
+    if (!array) return true;
+    if (yyjson_arr_size(array) > BONGO_CAT_MODEL_CAP)
+        return type_error(error, "removedModels", "a smaller array");
+    settings->removed_model_count = 0;
+    size_t index, count;
+    yyjson_val *item;
+    yyjson_arr_foreach(array, index, count, item) {
+        const char *id = yyjson_get_str(item);
+        size_t length = yyjson_get_len(item);
+        if (!yyjson_is_str(item) || !id || !length || strlen(id) != length)
+            return type_error(error, "removedModels[]",
+                "a non-empty string without embedded nulls");
+        BongoCatRemovedModel *entry =
+            &settings->removed_models[settings->removed_model_count++];
+        memset(entry, 0, sizeof(*entry));
+        if (!copy_text(entry->id, sizeof(entry->id), id, length,
+                "removedModels[]", error)) return false;
+    }
+    return true;
+}
+
+static BongoCatResult read_extensions(yyjson_val *value,
+    BongoCatSettings *settings, BongoCatError *error) {
+    if (!value) return BONGO_CAT_OK;
+    if (!yyjson_is_obj(value)) {
+        type_error(error, "extensions", "an object");
+        return BONGO_CAT_ERROR_FORMAT;
+    }
+    size_t length = 0;
+    char *json = yyjson_val_write(value, YYJSON_WRITE_NOFLAG, &length);
+    if (!json) {
+        bongo_cat_error_set(error, BONGO_CAT_ERROR_MEMORY,
+            "Cannot preserve settings extensions");
+        return BONGO_CAT_ERROR_MEMORY;
+    }
+    if (length >= sizeof(settings->extensions_json)) {
+        free(json);
+        bongo_cat_error_set(error, BONGO_CAT_ERROR_FORMAT,
+            "Settings extensions exceed the %u-byte limit",
+            (unsigned)(sizeof(settings->extensions_json) - 1));
+        return BONGO_CAT_ERROR_FORMAT;
+    }
+    memset(settings->extensions_json, 0, sizeof(settings->extensions_json));
+    memcpy(settings->extensions_json, json, length + 1);
+    free(json);
     return BONGO_CAT_OK;
 }
 
-static void write_model(yyjson_mut_doc *doc, yyjson_mut_val *obj,
-    const BongoCatModelOptions *v) {
-    yyjson_mut_obj_add_bool(doc, obj, "mirror", v->mirror);
-    yyjson_mut_obj_add_bool(doc, obj, "mouseMirror", v->mouse_mirror);
-    yyjson_mut_obj_add_bool(doc, obj, "mouseCenterTracking", v->mouse_centered);
-    yyjson_mut_obj_add_bool(doc, obj, "ignoreMouse", v->ignore_mouse);
-    yyjson_mut_obj_add_real(doc, obj, "autoReleaseDelay", v->auto_release_seconds);
-    yyjson_mut_obj_add_int(doc, obj, "maxFPS", v->max_fps);
-}
-static void write_window(yyjson_mut_doc *doc, yyjson_mut_val *obj,
-    const BongoCatWindowOptions *v) {
-    yyjson_mut_obj_add_bool(doc, obj, "passThrough", v->pass_through);
-    yyjson_mut_obj_add_bool(doc, obj, "alwaysOnTop", v->always_on_top);
-    yyjson_mut_obj_add_bool(doc, obj, "hideOnHover", v->hide_on_hover);
-    yyjson_mut_obj_add_bool(doc, obj, "keepInScreen", v->keep_in_screen);
-    yyjson_mut_obj_add_real(doc, obj, "hideOnHoverDelay", v->hide_delay_seconds);
-}
-static void write_app(yyjson_mut_doc *doc, yyjson_mut_val *obj,
-    const BongoCatAppOptions *v) {
-    yyjson_mut_obj_add_bool(doc, obj, "autostart", v->autostart);
-    yyjson_mut_obj_add_bool(doc, obj, "trayVisible", v->tray_visible);
-    yyjson_mut_obj_add_strcpy(doc, obj, "theme", bongo_cat_theme_name(v->theme));
-    yyjson_mut_obj_add_strcpy(doc, obj, "language", bongo_cat_language_name(v->language));
-}
-static void write_shortcuts(yyjson_mut_doc *doc, yyjson_mut_val *obj,
-    const BongoCatShortcutOptions *v) {
-    yyjson_mut_obj_add_strcpy(doc, obj, "visibleCat", v->visible_cat);
-    yyjson_mut_obj_add_strcpy(doc, obj, "visiblePreference", v->visible_preferences);
-    yyjson_mut_obj_add_strcpy(doc, obj, "mirrorMode", v->mirror);
-    yyjson_mut_obj_add_strcpy(doc, obj, "penetrable", v->pass_through);
-    yyjson_mut_obj_add_strcpy(doc, obj, "alwaysOnTop", v->always_on_top);
-}
-static void write_behaviors(yyjson_mut_doc *doc, yyjson_mut_val *root,
-    const BongoCatConfig *config) {
-    yyjson_mut_val *array = yyjson_mut_arr(doc);
-    yyjson_mut_obj_add_val(doc, root, "behaviorShortcuts", array);
-    for (size_t i = 0; i < config->behavior_shortcut_count; ++i) {
-        const BongoCatBehaviorShortcut *value = &config->behavior_shortcuts[i];
-        if (!value->id[0] || (!value->shortcut[0] && !value->label[0])) continue;
-        yyjson_mut_val *item = yyjson_mut_obj(doc);
-        yyjson_mut_obj_add_strcpy(doc, item, "id", value->id);
-        if (value->shortcut[0])
-            yyjson_mut_obj_add_strcpy(doc, item, "shortcut", value->shortcut);
-        if (value->label[0])
-            yyjson_mut_obj_add_strcpy(doc, item, "label", value->label);
-        yyjson_mut_arr_add_val(array, item);
-    }
-}
-
-BongoCatResult bongo_cat_preferences_save(const char *path,
-    const BongoCatConfig *config, BongoCatError *error) {
-    if (!path || !config) return BONGO_CAT_ERROR_ARGUMENT;
-    yyjson_mut_doc *doc = yyjson_mut_doc_new(NULL);
-    if (!doc) return BONGO_CAT_ERROR_MEMORY;
-    yyjson_mut_val *root = yyjson_mut_obj(doc); yyjson_mut_doc_set_root(doc, root);
-    yyjson_mut_obj_add_strcpy(doc, root, "format", PREFERENCES_FORMAT);
-    yyjson_mut_obj_add_int(doc, root, "version", BONGO_CAT_CONFIG_VERSION);
-    write_model(doc, yyjson_mut_obj_add_obj(doc, root, "model"), &config->model);
-    write_window(doc, yyjson_mut_obj_add_obj(doc, root, "window"), &config->window);
-    write_app(doc, yyjson_mut_obj_add_obj(doc, root, "app"), &config->app);
-    write_shortcuts(doc, yyjson_mut_obj_add_obj(doc, root, "shortcuts"), &config->shortcuts);
-    write_behaviors(doc, root, config);
-    BongoCatResult result = bongo_cat_config_write_document(path, doc,
-        "preferences file", error);
-    yyjson_mut_doc_free(doc);
-    return result;
+BongoCatResult bongo_cat_settings_load(const char *path,
+    BongoCatSettings *settings, BongoCatError *error) {
+    if (!path || !settings) return BONGO_CAT_ERROR_ARGUMENT;
+    if (!bongo_cat_path_is_file(path)) return BONGO_CAT_OK;
+    yyjson_doc *document = NULL;
+    BongoCatResult result = bongo_cat_config_read_document(path,
+        SETTINGS_FORMAT, BONGO_CAT_SETTINGS_SCHEMA, &document, error);
+    if (result != BONGO_CAT_OK) return result;
+    BongoCatSettings loaded = *settings;
+    yyjson_val *root = yyjson_doc_get_root(document);
+    yyjson_val *model = NULL;
+    yyjson_val *window = NULL;
+    yyjson_val *application = NULL;
+    yyjson_val *shortcuts = NULL;
+    yyjson_val *behaviors = NULL;
+    yyjson_val *models = NULL;
+    yyjson_val *removed_models = NULL;
+    yyjson_val *extensions_value = NULL;
+    bool valid = read_object(root, "rendering", &model, error) &&
+        read_object(root, "window", &window, error) &&
+        read_object(root, "application", &application, error) &&
+        read_object(root, "shortcuts", &shortcuts, error) &&
+        read_array(root, "behaviorOverrides", &behaviors, error) &&
+        read_array(root, "modelOverrides", &models, error) &&
+        read_array(root, "removedModels", &removed_models, error) &&
+        read_value(root, "extensions", &extensions_value, error) &&
+        (!model || read_model(model, &loaded.model, error)) &&
+        (!window || read_window(window, &loaded.window, error)) &&
+        (!application || read_app(application, &loaded.app, error)) &&
+        (!shortcuts || read_shortcuts(shortcuts, &loaded.shortcuts, error)) &&
+        read_behaviors(behaviors, &loaded, error) &&
+        read_model_labels(models, &loaded, error) &&
+        read_removed_models(removed_models, &loaded, error);
+    if (!valid) result = BONGO_CAT_ERROR_FORMAT;
+    if (valid) result = read_extensions(extensions_value, &loaded, error);
+    yyjson_doc_free(document);
+    if (result != BONGO_CAT_OK) return result;
+    bongo_cat_settings_validate(&loaded);
+    *settings = loaded;
+    return BONGO_CAT_OK;
 }

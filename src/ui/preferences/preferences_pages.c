@@ -1,0 +1,185 @@
+#include "preferences_internal.h"
+#include "preferences_theme.h"
+#include "preferences_widgets.h"
+#include "preferences_notice.h"
+#include "bongo_cat/audio.h"
+#include "bongo_cat/i18n.h"
+#include "bongo_cat/preferences.h"
+#include "bongo_cat/tray.h"
+#include "runtime.h"
+
+#include <SDL3/SDL.h>
+#include <string.h>
+
+static const char *tr(BongoCatApp *app, const char *key, const char *fallback) {
+    return bongo_cat_i18n_get(app->i18n, key, fallback);
+}
+
+static void section_gap(struct nk_context *context, float pixels) {
+    context->current->layout->at_y += pixels;
+}
+
+static void page_display(BongoCatApp *app, struct nk_context *context) {
+    BongoCatModelPreferences *model = &app->settings.model;
+    BongoCatWindowPreferences *window = &app->settings.window;
+    BongoCatWindowState *window_state = &app->session.window;
+    bongo_cat_pref_section_icon(context, tr(app,
+        "pages.preference.cat.labels.windowSettings", "Window"),
+        BONGO_CAT_PREF_ICON_SECTION_WINDOW);
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_PASS_THROUGH);
+    if (bongo_cat_pref_toggle(context, "pass-through", tr(app,
+        "composables.useAppMenu.labels.passThrough", "Pass Through"), "",
+        &window->pass_through)) {
+        bongo_cat_window_mark_hit_dirty(app);
+        bongo_cat_window_sync_click_through(app);
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_ALWAYS_ON_TOP);
+    if (bongo_cat_pref_toggle(context, "always-top", tr(app,
+        "composables.useAppMenu.labels.alwaysOnTop", "Always on Top"), "",
+        &window->always_on_top)) {
+        bongo_cat_platform_set_always_on_top(&app->platform, window->always_on_top);
+        bongo_cat_window_mark_hit_dirty(app);
+        bongo_cat_window_sync_click_through(app);
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_KEEP_IN_SCREEN);
+    if (bongo_cat_pref_toggle(context, "keep-in-screen", tr(app,
+        "pages.preference.cat.labels.keepInScreen", "Keep on Screen"), "",
+        &window->keep_in_screen) && window->keep_in_screen)
+        bongo_cat_window_clamp_to_display(app);
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_SOLID_BACKGROUND);
+    if (bongo_cat_pref_obs_background(context, "obs-background", tr(app,
+        "pages.preference.cat.labels.obsBackground", "Solid Background"), tr(app,
+        "pages.preference.cat.hints.obsBackground", "Window capture is black?"), tr(app,
+        "pages.preference.cat.hints.obsBackgroundHelp", "OBS: enable this option, use "
+        "the Windows 7 compatibility method, and remove the background with a "
+        "color key filter."),
+        &window->obs_background, &window->obs_background_color))
+        app->dirty = true;
+    float old_scale = window_state->scale_percent;
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_WINDOW_SIZE);
+    bongo_cat_pref_float(context, "window-size", tr(app,
+        "pages.preference.cat.labels.windowSize", "Window Size"), tr(app,
+        "composables.useAppMenu.labels.wheelSizeHint", "Wheel: resize"),
+        10.0f, &window_state->scale_percent, 500.0f, 1.0f,
+        BONGO_CAT_DEFAULT_WINDOW_SCALE_PERCENT);
+    if (old_scale != window_state->scale_percent && old_scale > 0.0f) {
+        float requested_scale = window_state->scale_percent;
+        window_state->scale_percent = old_scale;
+        bongo_cat_window_cancel_wheel_animation(app);
+        bongo_cat_window_set_scale(app, requested_scale);
+    }
+    float old_opacity = window_state->opacity_percent;
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_OPACITY);
+    bongo_cat_pref_slider(context, "opacity", tr(app,
+        "pages.preference.cat.labels.opacity", "Opacity"), tr(app,
+        "composables.useAppMenu.labels.wheelOpacityHint", "Ctrl+Wheel: opacity"),
+        10.0f, &window_state->opacity_percent, 100.0f, 1.0f,
+        BONGO_CAT_DEFAULT_WINDOW_OPACITY_PERCENT);
+    if (old_opacity != window_state->opacity_percent)
+        bongo_cat_window_cancel_wheel_animation(app);
+    if (old_opacity != window_state->opacity_percent && !app->hover_hidden)
+        bongo_cat_platform_set_opacity(&app->platform,
+            window_state->opacity_percent / 100.0f);
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_RANDOM_EXPRESSION);
+    bongo_cat_pref_toggle_float(context, "random-expression", tr(app,
+        "pages.preference.cat.labels.randomExpression", "Random Expressions"),
+        &window->random_expression, 1.0f,
+        &window->random_expression_interval_seconds, 3600.0f, 1.0f,
+        BONGO_CAT_DEFAULT_RANDOM_EXPRESSION_SECONDS);
+
+    section_gap(context, 10);
+    bongo_cat_pref_section_icon(context, tr(app,
+        "pages.preference.cat.labels.modelSettings", "Model"),
+        BONGO_CAT_PREF_ICON_SECTION_MODEL);
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_MIRROR);
+    if (bongo_cat_pref_toggle(context, "mirror", tr(app,
+        "pages.preference.cat.labels.mirrorMode", "Mirror Mode"), "",
+        &model->mirror)) {
+        app->model_pointer_anchor_ready = false;
+        app->dirty = true;
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_MOUSE_MIRROR);
+    if (bongo_cat_pref_toggle(context, "mouse-mirror", tr(app,
+        "pages.preference.cat.labels.mouseMirror", "Mouse Mirror"), "",
+        &model->mouse_mirror)) {
+        app->pointer_known = false;
+        app->dirty = true;
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_MOUSE_CENTERED);
+    if (bongo_cat_pref_toggle(context, "mouse-centered", tr(app,
+        "pages.preference.cat.labels.mouseCentered", "Mouse Centered on Desktop Pet"),
+        "", &model->mouse_centered)) {
+        bongo_cat_app_reset_pointer_tracking(app);
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_IGNORE_MOUSE);
+    if (bongo_cat_pref_toggle(context, "ignore-mouse", tr(app,
+        "pages.preference.cat.labels.ignoreMouse", "Ignore Mouse Events"), "",
+        &model->ignore_mouse)) {
+        app->pointer_known = false;
+        app->dirty = true;
+    }
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_MAX_FPS);
+    bongo_cat_pref_int(context, "max-fps", tr(app,
+        "pages.preference.cat.labels.maxFPS", "Max Frame Rate"), "",
+        1, &model->max_fps, 240, 1, BONGO_CAT_DEFAULT_MAX_FPS);
+}
+
+static void update_autostart(BongoCatApp *app, bool old_value) {
+    BongoCatError error = {0};
+    if (bongo_cat_platform_set_autostart(app->settings.app.autostart, &error) == BONGO_CAT_OK) return;
+    app->settings.app.autostart = old_value;
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.message);
+    bongo_cat_preferences_notice_show(app, tr(app,
+        "pages.preference.general.hints.autostartFailed",
+        "Unable to update launch-on-startup settings"), true);
+}
+
+static void page_general(BongoCatApp *app, struct nk_context *context) {
+    BongoCatApplicationPreferences *options = &app->settings.app;
+    // Keep each option in its own native language so the list is recognizable
+    // regardless of the language currently used by the settings window.
+    const char *ui_languages[] = {"简体中文", "繁體中文", "English",
+        "Français", "Deutsch", "日本語", "한국어", "Português",
+        "Русский", "Español"};
+    bongo_cat_pref_section_icon(context, tr(app,
+        "pages.preference.general.labels.appSettings", "Application"),
+        BONGO_CAT_PREF_ICON_SECTION_APPLICATION);
+    bool old_autostart = options->autostart;
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_AUTOSTART);
+    if (bongo_cat_pref_toggle(context, "autostart", tr(app,
+        "pages.preference.general.labels.launchOnStartup", "Launch on Startup"), "",
+        &options->autostart)) update_autostart(app, old_autostart);
+    section_gap(context, 7);
+    bongo_cat_pref_section_icon(context, tr(app,
+        "pages.preference.general.labels.appearanceSettings", "Appearance"),
+        BONGO_CAT_PREF_ICON_SECTION_APPEARANCE);
+    section_gap(context, 6);
+    const int language_to_ui[] = {2, 0, 1, 3, 4, 5, 6, 7, 8, 9};
+    const BongoCatLanguage ui_to_language[] = {
+        BONGO_CAT_LANG_ZH_CN, BONGO_CAT_LANG_ZH_HANT,
+        BONGO_CAT_LANG_EN_US, BONGO_CAT_LANG_FR_FR,
+        BONGO_CAT_LANG_DE_DE, BONGO_CAT_LANG_JA_JP,
+        BONGO_CAT_LANG_KO_KR, BONGO_CAT_LANG_PT_BR,
+        BONGO_CAT_LANG_RU_RU, BONGO_CAT_LANG_ES_ES};
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_LANGUAGE);
+    int selected = bongo_cat_pref_combo(context,
+        "language", tr(app, "pages.preference.general.labels.language",
+        "Language"), "", ui_languages, BONGO_CAT_LANG_COUNT,
+        language_to_ui[options->language]);
+    options->language = ui_to_language[selected];
+    const char *themes[] = {
+        tr(app, "pages.preference.general.options.auto", "System"),
+        tr(app, "pages.preference.general.options.lightMode", "Light"),
+        tr(app, "pages.preference.general.options.darkMode", "Dark")};
+    bongo_cat_pref_row_icon(context, BONGO_CAT_PREF_ICON_THEME);
+    options->theme = (BongoCatTheme)bongo_cat_pref_theme(context,
+        "theme", tr(app, "pages.preference.general.labels.themeMode",
+        "Theme"), themes, options->theme);
+}
+
+void bongo_cat_preferences_page_settings(BongoCatApp *app,
+    struct nk_context *context) {
+    page_display(app, context);
+    section_gap(context, 10);
+    page_general(app, context);
+}

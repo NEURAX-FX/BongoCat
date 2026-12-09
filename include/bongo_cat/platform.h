@@ -14,6 +14,9 @@ typedef struct BongoCatPlatform {
     void *native;
     void *presenter;
     void *relative_pointer;
+#ifdef __linux__
+    struct BongoCatWaylandInput *wayland_input;
+#endif
     uint32_t wake_event_type;
     float window_opacity;
 } BongoCatPlatform;
@@ -52,6 +55,7 @@ typedef enum BongoCatMenuAction {
     BONGO_CAT_MENU_OPACITY_100,
     BONGO_CAT_MENU_EXIT,
     BONGO_CAT_MENU_MODEL_ADD,
+    BONGO_CAT_MENU_REMOVE_PET,
     BONGO_CAT_MENU_MODEL_FIRST = 1000,
     BONGO_CAT_MENU_MOTION_FIRST = 2000,
     BONGO_CAT_MENU_EXPRESSION_FIRST = 3000
@@ -62,18 +66,25 @@ typedef struct BongoCatMenuLabels {
     const char *preferences, *hide, *pass_through, *always_on_top;
     const char *window_size, *opacity, *model, *add_model, *exit;
     const char *wheel_size_hint, *wheel_opacity_hint, *motion, *expression;
-    const char *const *model_names, *const *motion_names, *const *expression_names;
-    size_t model_count, current_model, motion_count, expression_count, current_expression;
+    const char *const *model_names;
+    const char (*motion_names)[BONGO_CAT_MENU_LABEL_CAP];
+    const char (*expression_names)[BONGO_CAT_MENU_LABEL_CAP];
+    const bool *motion_checked;
+    size_t model_count, current_model, motion_count;
+    size_t expression_count, current_expression;
     float scale_percent, opacity_percent;
     bool pass_through_checked, always_on_top_checked, dark_theme;
     BongoCatMenuPreview preview;
     void (*preview_tick)(void *userdata);
     BongoCatMenuPreview restore;
     void *preview_userdata;
+    const char *remove_pet;
+    bool remove_pet_visible;
 } BongoCatMenuLabels;
 
 typedef void (*BongoCatTrayClick)(void *userdata);
 typedef void (*BongoCatModalTick)(void *userdata);
+typedef void (*BongoCatTrayRestore)(void *userdata);
 
 BongoCatResult bongo_cat_platform_init(BongoCatPlatform *platform, SDL_Window *window,
     BongoCatInputState *input, BongoCatError *error);
@@ -93,6 +104,8 @@ bool bongo_cat_platform_relative_pointer(BongoCatPlatform *platform,
 void bongo_cat_platform_relative_pointer_reset(BongoCatPlatform *platform);
 void bongo_cat_platform_set_always_on_top(BongoCatPlatform *platform, bool enabled);
 void bongo_cat_platform_raise_window(SDL_Window *window);
+/* Configure platform-native chrome for the preferences window when available. */
+void bongo_cat_platform_configure_preferences_window(SDL_Window *window);
 bool bongo_cat_platform_open_directory(const char *path);
 bool bongo_cat_platform_set_geometry(BongoCatPlatform *platform,
     int x, int y, int width, int height);
@@ -101,9 +114,11 @@ void bongo_cat_platform_begin_drag(BongoCatPlatform *platform,
 bool bongo_cat_platform_dynamic_hit_supported(void);
 void bongo_cat_platform_set_tray_callbacks(void *tray,
     BongoCatTrayClick left_click, BongoCatModalTick modal_tick,
-    void *userdata);
+    BongoCatTrayRestore restore, void *userdata);
 bool bongo_cat_platform_single_instance_begin(void);
 bool bongo_cat_platform_single_instance_take_wake(void);
+bool bongo_cat_platform_update_shutdown_argument(int argc, char **argv);
+bool bongo_cat_platform_single_instance_take_update_shutdown(void);
 void bongo_cat_platform_single_instance_end(void);
 BongoCatResult bongo_cat_platform_set_autostart(bool enabled, BongoCatError *error);
 BongoCatMenuAction bongo_cat_platform_context_menu(BongoCatPlatform *platform,

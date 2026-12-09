@@ -9,20 +9,21 @@
     "preference": {
       "title": "偏好设置",
       "cat": {
-        "title": "显示设置",
+        "title": "偏好",
         "labels": {
-          "modelSettings": "模型设置",
+          "modelSettings": "模型",
           "mirrorMode": "镜像模式",
           "mouseMirror": "鼠标镜像",
           "mouseCentered": "鼠标以桌宠为中心",
           "ignoreMouse": "忽略鼠标事件",
-          "windowSettings": "窗口设置",
+          "windowSettings": "窗口",
           "passThrough": "窗口穿透",
           "alwaysOnTop": "窗口置顶",
           "keepInScreen": "保持在屏幕内",
           "windowSize": "窗口尺寸",
           "opacity": "不透明度",
-          "autoReleaseDelay": "按键自动释放延迟",
+          "randomExpression": "随机表情",
+          "obsBackground": "纯色背景",
           "hideOnHover": "鼠标移入隐藏",
           "maxFPS": "最大帧率"
         },
@@ -30,6 +31,8 @@
           "passThrough": "启用后，窗口不影响对其他应用程序的操作。",
           "alwaysOnTop": "启用后，窗口始终显示在其他应用程序上方。",
           "keepInScreen": "启用后，窗口会自动调整位置，防止超出屏幕边界。",
+          "obsBackground": "窗口捕获黑屏？",
+          "obsBackgroundHelp": "OBS：开启当前选项，使用 Windows 7 兼容捕获，并用色键滤镜移除背景。\n哔哩哔哩直播姬：无需开启当前选项，选择游戏进程捕获，并开启允许窗口透明。",
           "windowSize": "将鼠标移至窗口边缘，或按住 Shift 并右键拖动，也可以调整窗口大小。",
           "hideOnHover": "启用后，鼠标悬停窗口时自动隐藏。可设置延迟时间，0 表示立即隐藏。"
         }
@@ -37,10 +40,10 @@
       "general": {
         "title": "通用设置",
         "labels": {
-          "appSettings": "应用设置",
+          "appSettings": "应用",
           "launchOnStartup": "开机自启动",
           "showTrayIcon": "显示托盘图标",
-          "appearanceSettings": "外观设置",
+          "appearanceSettings": "外观",
           "themeMode": "主题",
           "language": "语言",
           "permissionsSettings": "权限设置",
@@ -54,6 +57,7 @@
         },
         "hints": {
           "showTrayIcon": "启用后，在系统托盘中显示应用图标。",
+          "autostartFailed": "无法更新开机启动设置",
           "inputMonitoringPermission": "开启输入监控权限，以便接收系统的键盘和鼠标事件来响应你的操作。",
           "inputMonitoringPermissionGuide": "开启输入监控权限后，应用才能接收系统的键盘和鼠标事件，从而响应你的操作。\n\n操作方式：\n1. 打开「系统设置」→「隐私与安全性」→「输入监控」。\n2. 若列表中已存在 BongoCat，请先选中它，点击「-」按钮将其删除。\n3. 点击「+」按钮，找到并添加 BongoCat 应用。\n4. 重启应用，以确保权限正式生效。",
           "administratorPermission": "以管理员身份运行应用，可以更稳定地捕获部分系统级按键与输入事件。",
@@ -73,22 +77,34 @@
         }
       },
       "model": {
-        "title": "模型管理",
+        "title": "模型",
+        "nearbyTitle": "附近模型",
         "labels": {
-          "deleteModel": "删除模型",
-          "nearbyModels": "附近目录下"
+          "deleteModel": "删除模型"
         },
         "hints": {
-          "deleteSuccess": "删除成功",
-          "deleteModel": "你确定要删除此模型吗？",
+          "deleteSuccess": "已删除“%s”",
+          "deleteModel": "你确定要删除“%s”吗？",
+          "deleteFailed": "无法删除此模型",
           "importSuccess": "导入成功",
-          "clickOrDragToImport": "点击或拖动至此区域导入",
+          "importExists": "模型已存在，无需重复导入",
+          "importBatchResult": "导入成功 %zu 个，导入失败 %zu 个。失败模型：%s%s。首个失败原因：%s",
+          "importMoreFailures": "等其余 %zu 个",
+          "importUnknownSource": "未知来源",
+          "importInvalidSource": "所选来源已不存在或无法使用",
+          "importInvalidFormat": "未找到支持的模型，或模型包文件不完整",
+          "importFileAccess": "无法读取或保存模型文件，请检查文件权限和可用磁盘空间",
+          "importOutOfMemory": "内存不足，无法导入此模型",
+          "importLoadFailed": "模型已导入，但无法正常显示",
+          "importFailed": "模型导入失败，请检查所选文件后重试",
+          "clickOrDragToImport": "点击或拖入模型文件夹",
+          "supportedImportFormats": "同时支持 Mver 和 Tauri 格式",
           "openDirectoryFailed": "无法打开模型目录"
         },
         "tooltips": {
           "createModel": "制作模型",
           "convertModel": "转换模型",
-          "moreModels": "更多模型"
+          "moreModels": "模型库"
         },
         "behaviorModal": {
           "title": "动作与表情",
@@ -171,21 +187,42 @@
     }
   },
   "native": {
+    "multiplePets": "同时显示多个",
+    "multiplePetsLimit": "\u6700\u591a\u53ef\u540c\u65f6\u663e\u793a 8 \u4e2a\u684c\u5ba0",
+    "removeDesktopPet": "\u5173\u95ed\u6b64\u684c\u5ba0",
     "modelLoadFailed": "\u6a21\u578b\u65e0\u6cd5\u663e\u793a",
     "noBehaviors": "暂无可用项目",
+    "preferencesWindowTitle": "BongoCat - Settings",
+    "startup": {
+      "failed": "BongoCat 无法启动。",
+      "detail": "请查看诊断日志了解技术详情。",
+      "diagnosticLog": "诊断日志："
+    },
     "support": {
-      "title": "支持开发团队",
+      "title": "关于",
+      "website": "官网: bongocat.pet",
       "heroText": "感谢你的支持。每一次使用与分享，都让 BongoCat 继续成长。",
       "version": "应用版本",
       "checkUpdate": "检查更新",
       "feedback": "反馈建议",
+      "openLogs": "打开日志",
+      "openLogsFailed": "无法打开日志文件夹",
       "latest": "已是最新版本",
+      "checkingUpdate": "正在检查...",
+      "updateAvailable": "发现新版本：",
+      "updateFailed": "无法检查更新",
+      "downloadUpdate": "下载 v%s",
+      "openStore": "打开 Microsoft Store",
+      "viewReleases": "查看发布版本",
+      "openUpdateFailed": "无法打开更新页面",
       "works": "更多作品",
-      "worksText": "来自 vladelaina 的其他软件",
-      "refactorDeveloper": "(将BongoCat用C语言重构的开发者)",
+      "worksText": "来自 vladelaina 的其他作品，同样值得一试",
+      "refactorDeveloper": "将BongoCat用C语言重构的开发者，同时也是现任维护者",
       "community": "社区",
       "qqGroup": "QQ 群",
-      "coffee": "请开发团队喝杯咖啡？"
+      "coffee": "请开发者喝杯咖啡？",
+      "starOnGitHub": "喜欢就点颗星吧!",
+      "by": "by "
     },
     "shortcut": {
       "toggleCat": "显示/隐藏",
@@ -203,6 +240,7 @@
     "select": "选择",
     "selected": "已选择",
     "import": "导入",
+    "importing": "导入中...",
     "builtIn": "内置"
   }
 }

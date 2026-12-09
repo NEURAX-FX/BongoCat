@@ -1,124 +1,17 @@
-#include "bongo_cat/file.h"
 #include "bongo_cat/gl_api.h"
 #include "bongo_cat/image.h"
+#include "image_internal.h"
 
-#ifdef _WIN32
-#define COBJMACROS
-#include <objbase.h>
-#include <wincodec.h>
-#include <windows.h>
-#endif
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stb_image.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define BONGO_CAT_LIVE2D_EFFICIENT_TEXTURE_LIMIT 2048
-
-#ifdef _WIN32
-static bool needs_wic_scaling(const char *path, int limit) {
-    FILE *file = bongo_cat_file_open(path, "rb");
-    int width = 0, height = 0, channels = 0;
-    bool known = file && stbi_info_from_file(file, &width, &height, &channels);
-    if (file) fclose(file);
-    return !known || width > limit || height > limit;
-}
-
-static wchar_t *wide_path(const char *path) {
-    int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        path, -1, NULL, 0);
-    wchar_t *wide = count > 0 ? malloc((size_t)count * sizeof(*wide)) : NULL;
-    if (wide && !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-        path, -1, wide, count)) {
-        free(wide); return NULL;
-    }
-    return wide;
-}
-
-static bool wic_scaled_image(const char *path, BongoCatImage *image,
-    UINT max_width, UINT max_height) {
-    memset(image, 0, sizeof(*image));
-    HRESULT initialized = CoInitializeEx(NULL, COINIT_MULTITHREADED);
-    bool uninitialize = initialized == S_OK || initialized == S_FALSE;
-    if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) return false;
-    IWICImagingFactory *factory = NULL;
-    IWICBitmapDecoder *decoder = NULL;
-    IWICBitmapFrameDecode *frame = NULL;
-    IWICBitmapScaler *scaler = NULL;
-    IWICFormatConverter *converter = NULL;
-    wchar_t *wide = wide_path(path);
-    HRESULT result = wide ? CoCreateInstance(&CLSID_WICImagingFactory, NULL,
-        CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&factory) : E_FAIL;
-    if (SUCCEEDED(result)) result = IWICImagingFactory_CreateDecoderFromFilename(factory,
-        wide, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder);
-    if (SUCCEEDED(result)) result = IWICBitmapDecoder_GetFrame(decoder, 0, &frame);
-    UINT source_width = 0, source_height = 0;
-    if (SUCCEEDED(result)) result = IWICBitmapFrameDecode_GetSize(frame,
-        &source_width, &source_height);
-    UINT target_width = source_width, target_height = source_height;
-    if (max_width && max_height &&
-        (source_width > max_width || source_height > max_height)) {
-        if ((uint64_t)max_width * source_height <=
-            (uint64_t)max_height * source_width) {
-            target_width = max_width;
-            target_height = (UINT)((uint64_t)source_height * max_width /
-                source_width);
-        } else {
-            target_height = max_height;
-            target_width = (UINT)((uint64_t)source_width * max_height /
-                source_height);
-        }
-        if (!target_width) target_width = 1;
-        if (!target_height) target_height = 1;
-        if (SUCCEEDED(result)) result = IWICImagingFactory_CreateBitmapScaler(factory, &scaler);
-        if (SUCCEEDED(result)) result = IWICBitmapScaler_Initialize(scaler,
-            (IWICBitmapSource *)frame, target_width, target_height,
-            WICBitmapInterpolationModeFant);
-    }
-    IWICBitmapSource *source = scaler ? (IWICBitmapSource *)scaler :
-        (IWICBitmapSource *)frame;
-    if (SUCCEEDED(result))
-        result = IWICImagingFactory_CreateFormatConverter(factory, &converter);
-    if (SUCCEEDED(result)) result = IWICFormatConverter_Initialize(converter, source,
-        &GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, NULL, 0,
-        WICBitmapPaletteTypeCustom);
-    size_t stride = (size_t)target_width * 4;
-    size_t bytes = stride * target_height;
-    unsigned char *pixels = bytes <= UINT_MAX ? malloc(bytes) : NULL;
-    if (SUCCEEDED(result) && pixels) result = IWICFormatConverter_CopyPixels(converter,
-        NULL, (UINT)stride, (UINT)bytes, pixels);
-    bool ok = SUCCEEDED(result) && pixels;
-    if (ok) {
-        image->pixels = pixels;
-        image->width = (int)target_width;
-        image->height = (int)target_height;
-    } else free(pixels);
-    if (converter) IWICFormatConverter_Release(converter);
-    if (scaler) IWICBitmapScaler_Release(scaler);
-    if (frame) IWICBitmapFrameDecode_Release(frame);
-    if (decoder) IWICBitmapDecoder_Release(decoder);
-    if (factory) IWICImagingFactory_Release(factory);
-    free(wide);
-    if (uninitialize) CoUninitialize();
-    return ok;
-}
-#endif
-
 BongoCatResult bongo_cat_image_load(const char *path, BongoCatImage *image, BongoCatError *error) {
-    if (!path || !image) return BONGO_CAT_ERROR_ARGUMENT;
-    memset(image, 0, sizeof(*image));
-    int channels;
-    FILE *file = bongo_cat_file_open(path, "rb");
-    image->pixels = file ? stbi_load_from_file(file, &image->width,
-        &image->height, &channels, STBI_rgb_alpha) : NULL;
-    image->pixels_stbi = image->pixels != NULL;
-    if (file) fclose(file);
-    if (!image->pixels) {
-        bongo_cat_error_set(error, BONGO_CAT_ERROR_IO,
-            "Cannot decode image: %s", path);
-        return BONGO_CAT_ERROR_IO;
-    }
+    BongoCatResult result = bongo_cat_image_decode_pixels(path, image, error);
+    if (result != BONGO_CAT_OK) return result;
     image->surface = SDL_CreateSurfaceFrom(image->width, image->height,
         SDL_PIXELFORMAT_RGBA32, image->pixels, image->width * 4);
     if (!image->surface) {
@@ -128,7 +21,6 @@ BongoCatResult bongo_cat_image_load(const char *path, BongoCatImage *image, Bong
     }
     return BONGO_CAT_OK;
 }
-
 void bongo_cat_image_free(BongoCatImage *image) {
     if (!image) return;
     if (image->surface) SDL_DestroySurface(image->surface);
@@ -138,15 +30,14 @@ void bongo_cat_image_free(BongoCatImage *image) {
     }
     memset(image, 0, sizeof(*image));
 }
-
-static unsigned int upload(const BongoCatImage *image, GLuint texture, bool model_texture) {
+static unsigned int upload(const BongoCatImage *image, GLuint texture,
+    bool model_texture) {
     bool created = texture == 0;
     if (created) glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
     if (created) {
-        /* Pixi's default Live2D texture source uses linear filtering without
-         * generated mipmaps. This keeps the same sharpness and saves texture
-         * memory for large model atlases. */
+        /* Keep direct image/UI textures on the inexpensive linear path. Model
+         * textures switch to alpha-safe trilinear filtering after upload. */
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -161,13 +52,23 @@ static unsigned int upload(const BongoCatImage *image, GLuint texture, bool mode
         }
     }
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    if (created) glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image->width,
-        image->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
-    else glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, image->width, image->height,
-        GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+    if (created && model_texture) {
+        if (!bongo_cat_image_upload_mipmaps(image)) {
+            bongo_cat_gl_clear_errors();
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image->width,
+                image->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+        }
+    } else if (created) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image->width,
+            image->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+    } else {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, image->width, image->height,
+            GL_RGBA, GL_UNSIGNED_BYTE, image->pixels);
+    }
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     return texture;
 }
-
 unsigned int bongo_cat_image_texture(const char *path, int *width, int *height, BongoCatError *error) {
     BongoCatImage image;
     if (bongo_cat_image_load(path, &image, error) != BONGO_CAT_OK) return 0;
@@ -182,8 +83,9 @@ unsigned int bongo_cat_image_texture_thumbnail(const char *path, int max_width,
     int max_height, int *width, int *height, BongoCatError *error) {
     BongoCatImage image;
 #ifdef _WIN32
-    if (max_width > 0 && max_height > 0 && wic_scaled_image(path, &image,
-        (UINT)max_width, (UINT)max_height)) {
+    if (max_width > 0 && max_height > 0 &&
+        bongo_cat_image_decode_wic_responsive(path, &image,
+            max_width, max_height, NULL, NULL)) {
         GLuint texture = upload(&image, 0, false);
         if (width) *width = image.width;
         if (height) *height = image.height;
@@ -220,22 +122,52 @@ unsigned int bongo_cat_image_texture_thumbnail(const char *path, int max_width,
     bongo_cat_image_free(&image);
     return texture;
 }
+typedef struct ImageProgressStage {
+    BongoCatImageProgress progress;
+    void *userdata;
+    float start;
+    float span;
+} ImageProgressStage;
+
+static void report_stage_progress(void *userdata, float progress) {
+    ImageProgressStage *stage = userdata;
+    if (stage && stage->progress)
+        stage->progress(stage->userdata, stage->start + stage->span * progress);
+}
+
 unsigned int bongo_cat_image_texture_model(const char *path, bool direct_decode,
-    int *width, int *height, BongoCatImageAlphaMask *alpha, BongoCatError *error) {
-    BongoCatImage image;
+    int *width, int *height, BongoCatImageAlphaMask *alpha,
+    BongoCatImageProgress progress, void *userdata, BongoCatError *error) {
+    BongoCatImage image = {0};
+    ImageProgressStage stage = {progress, userdata, 0.0f, .30f};
+    BongoCatImageProgress staged = progress ? report_stage_progress : NULL;
     GLint hardware_limit = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &hardware_limit);
     if (hardware_limit < 1) hardware_limit = BONGO_CAT_LIVE2D_EFFICIENT_TEXTURE_LIMIT;
 #ifdef _WIN32
-    int decode_limit = hardware_limit;
+    /*
+     * A model atlas can advertise 8192px even when the pet is rendered in a
+     * few hundred pixels. Decoding that atlas at full size costs hundreds of
+     * MB of temporary RAM and makes alpha-mask generation and glTexImage2D
+     * dominate model switching. Keep a bounded working size for normal loads;
+     * this is still well above the largest bundled 1024px atlas. The hardware
+     * limit remains authoritative on low-end GPUs.
+     */
+    int decode_limit = SDL_min(hardware_limit,
+        BONGO_CAT_LIVE2D_EFFICIENT_TEXTURE_LIMIT);
     /* Preset atlases are verified byte-identical in WIC and stb. Keep WIC for
        custom PNG color metadata and for memory-bounded oversized decoding. */
-    bool scaled = needs_wic_scaling(path, decode_limit);
+    bool scaled = bongo_cat_image_needs_wic_scaling(path, decode_limit);
     if (!direct_decode || scaled) {
-        if (!wic_scaled_image(path, &image, (UINT)decode_limit,
-            (UINT)decode_limit) &&
-            bongo_cat_image_load(path, &image, error) != BONGO_CAT_OK) return 0;
-    } else if (bongo_cat_image_load(path, &image, error) != BONGO_CAT_OK) return 0;
+        stage.span = .20f;
+        if (!bongo_cat_image_decode_wic_responsive(path, &image,
+            decode_limit, decode_limit, staged, &stage)) {
+            stage = (ImageProgressStage){progress, userdata, .20f, .10f};
+            if (bongo_cat_image_decode_pixels_responsive(path, &image,
+                staged, &stage, error) != BONGO_CAT_OK) return 0;
+        }
+    } else if (bongo_cat_image_decode_pixels_responsive(path, &image,
+        staged, &stage, error) != BONGO_CAT_OK) return 0;
     if (scaled) SDL_Log("Live2D texture constrained to %dx%d by a %d pixel "
         "texture limit: %s", image.width, image.height, decode_limit, path);
     else if (image.width > BONGO_CAT_LIVE2D_EFFICIENT_TEXTURE_LIMIT ||
@@ -244,9 +176,12 @@ unsigned int bongo_cat_image_texture_model(const char *path, bool direct_decode,
             image.width, image.height, path);
 #else
     (void)direct_decode;
-    if (bongo_cat_image_load(path, &image, error) != BONGO_CAT_OK) return 0;
+    if (bongo_cat_image_decode_pixels_responsive(path, &image,
+        staged, &stage, error) != BONGO_CAT_OK) return 0;
 #endif
-    bongo_cat_image_make_alpha_mask(&image, alpha);
+    if (progress) progress(userdata, .30f);
+    stage = (ImageProgressStage){progress, userdata, .30f, .30f};
+    bongo_cat_image_make_alpha_mask_progress(&image, alpha, staged, &stage);
     bongo_cat_gl_clear_errors();
     GLuint texture = upload(&image, 0, true);
     GLenum upload_error = glGetError();
@@ -259,9 +194,12 @@ unsigned int bongo_cat_image_texture_model(const char *path, bool direct_decode,
         bongo_cat_image_free(&image);
         int fallback_limit = SDL_min(hardware_limit,
             BONGO_CAT_LIVE2D_EFFICIENT_TEXTURE_LIMIT);
-        if (wic_scaled_image(path, &image, (UINT)fallback_limit,
-            (UINT)fallback_limit)) {
-            bongo_cat_image_make_alpha_mask(&image, alpha);
+        stage = (ImageProgressStage){progress, userdata, .90f, .04f};
+        if (bongo_cat_image_decode_wic_responsive(path, &image,
+            fallback_limit, fallback_limit, staged, &stage)) {
+            stage = (ImageProgressStage){progress, userdata, .94f, .03f};
+            bongo_cat_image_make_alpha_mask_progress(
+                &image, alpha, staged, &stage);
             bongo_cat_gl_clear_errors();
             texture = upload(&image, 0, true);
             upload_error = glGetError();
@@ -282,6 +220,7 @@ unsigned int bongo_cat_image_texture_model(const char *path, bool direct_decode,
     if (width) *width = image.width;
     if (height) *height = image.height;
     bongo_cat_image_free(&image);
+    if (progress) progress(userdata, 1.0f);
     return texture;
 }
 

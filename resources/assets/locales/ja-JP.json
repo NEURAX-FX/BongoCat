@@ -9,20 +9,21 @@
     "preference": {
       "title": "設定",
       "cat": {
-        "title": "表示",
+        "title": "設定",
         "labels": {
-          "modelSettings": "モデル設定",
+          "modelSettings": "モデル",
           "mirrorMode": "ミラーモード",
           "mouseMirror": "マウスを反転",
           "mouseCentered": "マウスをデスクトップペット中心にする",
           "ignoreMouse": "マウスイベントを無視",
-          "windowSettings": "ウィンドウ設定",
+          "windowSettings": "ウィンドウ",
           "passThrough": "クリックを透過",
           "alwaysOnTop": "常に手前に表示",
           "keepInScreen": "画面内に保持",
           "windowSize": "ウィンドウサイズ",
           "opacity": "不透明度",
-          "autoReleaseDelay": "自動リリースまでの時間",
+          "randomExpression": "ランダム表情",
+          "obsBackground": "単色背景",
           "hideOnHover": "ホバー時に非表示",
           "maxFPS": "最大フレームレート"
         },
@@ -30,6 +31,8 @@
           "passThrough": "有効にすると、クリックはウィンドウに影響せず背後へ通過します。",
           "alwaysOnTop": "有効にすると、ウィンドウがほかのすべてのウィンドウより手前に表示されます。",
           "keepInScreen": "有効にすると、ウィンドウが自動的に画面の範囲内に収まります。",
+          "obsBackground": "ウィンドウキャプチャが黒い？",
+          "obsBackgroundHelp": "OBS：「Windows 7互換」方式でキャプチャする場合はこの項目を有効にし、カラーキーフィルターで背景を除去してください。",
           "windowSize": "マウスをウィンドウ端へ移動するか、Shiftキーを押しながら右ドラッグしてサイズを変更します。",
           "hideOnHover": "有効にすると、マウスを重ねたときにウィンドウが自動的に隠れます。遅延を設定でき、0ではすぐに隠れます。"
         }
@@ -37,10 +40,10 @@
       "general": {
         "title": "一般",
         "labels": {
-          "appSettings": "アプリ設定",
+          "appSettings": "アプリ",
           "launchOnStartup": "起動時に実行",
           "showTrayIcon": "トレイアイコンを表示",
-          "appearanceSettings": "外観設定",
+          "appearanceSettings": "外観",
           "themeMode": "テーマ",
           "language": "言語",
           "permissionsSettings": "権限設定",
@@ -54,6 +57,7 @@
         },
         "hints": {
           "showTrayIcon": "有効にすると、システムトレイにアプリアイコンを表示します。",
+          "autostartFailed": "起動時に実行する設定を更新できません",
           "inputMonitoringPermission": "システムからキーボードとマウスのイベントを受け取るには、入力監視を有効にしてください。",
           "inputMonitoringPermissionGuide": "システムからキーボードとマウスのイベントを受け取るには、入力監視の権限が必要です。\n\n手順：\n1. システム設定 > プライバシーとセキュリティ > 入力監視を開きます。\n2. BongoCatがすでに一覧にある場合は選択し、\"-\"ボタンで削除します。\n3. \"+\"ボタンをクリックしてBongoCatを探し、追加します。\n4. 権限を反映するため、アプリを再起動します。",
           "administratorPermission": "管理者として実行すると、一部のシステムキーや入力イベントをより確実に取得できます。",
@@ -74,15 +78,27 @@
       },
       "model": {
         "title": "モデル",
+        "nearbyTitle": "近くのモデル",
         "labels": {
-          "deleteModel": "モデルを削除",
-          "nearbyModels": "近くのフォルダー"
+          "deleteModel": "モデルを削除"
         },
         "hints": {
-          "deleteSuccess": "削除しました",
-          "deleteModel": "このモデルを削除しますか？",
+          "deleteSuccess": "「%s」を削除しました",
+          "deleteModel": "「%s」を削除しますか？",
+          "deleteFailed": "このモデルを削除できません",
           "importSuccess": "インポートしました",
-          "clickOrDragToImport": "クリックまたはここへドラッグしてインポート",
+          "importExists": "モデルは既に存在します",
+          "importBatchResult": "インポート成功: %zu件、失敗: %zu件。失敗したモデル: %s%s。最初の失敗理由: %s",
+          "importMoreFailures": "、他%zu件",
+          "importUnknownSource": "不明なソース",
+          "importInvalidSource": "選択したインポート元は存在しないか、使用できません",
+          "importInvalidFormat": "対応するモデルが見つからないか、モデルパッケージが不完全です",
+          "importFileAccess": "モデルファイルを読み込みまたは保存できません。ファイルの権限とディスクの空き容量を確認してください",
+          "importOutOfMemory": "メモリが不足しているため、このモデルをインポートできません",
+          "importLoadFailed": "モデルはインポートされましたが、表示できませんでした",
+          "importFailed": "モデルのインポートに失敗しました。選択したファイルを確認して、もう一度お試しください",
+          "clickOrDragToImport": "モデルフォルダーをクリックまたはドラッグ",
+          "supportedImportFormats": "Mver・Tauri形式に対応",
           "openDirectoryFailed": "モデルフォルダーを開けません"
         },
         "tooltips": {
@@ -171,21 +187,42 @@
     }
   },
   "native": {
+    "multiplePets": "複数を同時に表示",
+    "multiplePetsLimit": "\u4e00\u5ea6\u306b\u8868\u793a\u3067\u304d\u308b\u30c7\u30b9\u30af\u30c8\u30c3\u30d7\u30da\u30c3\u30c8\u306f 8 \u4f53\u307e\u3067\u3067\u3059",
+    "removeDesktopPet": "\u3053\u306e\u30c7\u30b9\u30af\u30c8\u30c3\u30d7\u30da\u30c3\u30c8\u3092\u9589\u3058\u308b",
     "modelLoadFailed": "このモデルを表示できません",
     "noBehaviors": "項目がありません",
+    "preferencesWindowTitle": "BongoCat - Settings",
+    "startup": {
+      "failed": "BongoCat を起動できませんでした。",
+      "detail": "技術的な詳細は診断ログを確認してください。",
+      "diagnosticLog": "診断ログ："
+    },
     "support": {
-      "title": "開発チームを支援",
+      "title": "このアプリについて",
+      "website": "公式サイト: bongocat.pet",
       "heroText": "ご支援ありがとうございます。利用や共有の一つひとつがBongoCatの成長につながります。",
       "version": "アプリのバージョン",
       "checkUpdate": "更新を確認",
       "feedback": "フィードバック",
+      "openLogs": "ログを開く",
+      "openLogsFailed": "ログフォルダーを開けません",
       "latest": "最新バージョンです",
+      "checkingUpdate": "確認中...",
+      "updateAvailable": "新しいバージョンがあります：",
+      "updateFailed": "更新を確認できませんでした",
+      "downloadUpdate": "v%s をダウンロード",
+      "openStore": "Microsoft Store を開く",
+      "viewReleases": "リリースを表示",
+      "openUpdateFailed": "更新ページを開けませんでした",
       "works": "その他のアプリ",
-      "worksText": "vladelainaのその他のソフトウェア",
-      "refactorDeveloper": "（BongoCatをCで再構築した開発者）",
+      "worksText": "vladelainaのほかの作品も、ぜひお試しください",
+      "refactorDeveloper": "BongoCatをC言語で書き直した開発者であり、現在のメンテナーでもある",
       "community": "コミュニティ",
       "qqGroup": "QQグループ",
-      "coffee": "開発チームにコーヒーを贈りますか？"
+      "coffee": "開発者にコーヒーを贈りますか？",
+      "starOnGitHub": "GitHubでスター!",
+      "by": "開発："
     },
     "shortcut": {
       "toggleCat": "表示/非表示",
@@ -203,6 +240,7 @@
     "select": "選択",
     "selected": "選択済み",
     "import": "インポート",
+    "importing": "インポート中...",
     "builtIn": "内蔵"
   }
 }

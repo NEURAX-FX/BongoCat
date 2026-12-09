@@ -1,26 +1,24 @@
 #include "bongo_cat/file.h"
-#include "bongo_cat/memory.h"
 #include "bongo_cat/model.h"
 #if defined(CSM_TARGET_WIN_GL) || defined(CSM_TARGET_LINUX_GL)
 #include <GL/glew.h>
 #endif
-#include "cubism_model.hpp"
+#include "cubism_runtime.hpp"
 
 #include <CubismFramework.hpp>
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_log.h>
+#include <SDL3/SDL_video.h>
 #include <cstdio>
 #include <cstdlib>
-#include <exception>
 #include <new>
 
 #ifdef _WIN32
 #include <malloc.h>
 #endif
-
 using Csm::CubismFramework;
 
 namespace {
-
 class Allocator final : public Csm::ICubismAllocator {
 public:
     void *Allocate(const Csm::csmSizeType size) override { return std::malloc(size); }
@@ -119,43 +117,7 @@ void stop_framework() {
 
 } // namespace
 
-struct BongoCatLive2D {
-    bongo_cat::NativeModel *model;
-    int width = 612;
-    int height = 354;
-};
-
-static bool restore_previous(BongoCatLive2D *runtime,
-    bongo_cat::NativeModel *previous, BongoCatError *primary) noexcept {
-    if (!previous) { runtime->model = nullptr; return true; }
-    BongoCatError restore_error = {};
-    try {
-        if (previous->load_textures(&restore_error)) {
-            runtime->model = previous;
-            return true;
-        }
-    } catch (const std::bad_alloc &) {
-        bongo_cat_error_set(&restore_error, BONGO_CAT_ERROR_MEMORY,
-            "Out of memory while restoring the previous model");
-    } catch (const std::exception &exception) {
-        bongo_cat_error_set(&restore_error, BONGO_CAT_ERROR_CUBISM,
-            "Previous model restore failed: %s", exception.what());
-    } catch (...) {
-        bongo_cat_error_set(&restore_error, BONGO_CAT_ERROR_CUBISM,
-            "Previous model restore failed with an unknown exception");
-    }
-    if (primary) {
-        char original[sizeof(primary->message)];
-        std::snprintf(original, sizeof(original), "%s", primary->message);
-        bongo_cat_error_set(primary, primary->code,
-            "%s; restore failed: %s", original, restore_error.message);
-    }
-    delete previous;
-    runtime->model = nullptr;
-    return false;
-}
-
-extern "C" BongoCatLive2D *bongo_cat_live2d_create(const char *asset_root,
+static BongoCatLive2D *create_runtime(const char *asset_root,
     BongoCatError *error) {
     resource_root = asset_root ? asset_root : "";
     if (!start_framework(error)) return nullptr;
@@ -167,74 +129,42 @@ extern "C" BongoCatLive2D *bongo_cat_live2d_create(const char *asset_root,
     return runtime;
 }
 
+extern "C" BongoCatLive2D *bongo_cat_live2d_create(const char *asset_root,
+    BongoCatError *error) {
+    return create_runtime(asset_root, error);
+}
+
 extern "C" void bongo_cat_live2d_destroy(BongoCatLive2D *runtime) {
     if (!runtime) return;
+    if (runtime->retired_count) SDL_Log("[runtime] Live2D resource handoff: "
+        "stage=retirement-flush queue=%u current_context=%p",
+        runtime->retired_count, (void *)SDL_GL_GetCurrentContext());
+    for (unsigned i = 0; i < runtime->retired_count; ++i)
+        delete runtime->retired[i].model;
     delete runtime->model;
     delete runtime;
     stop_framework();
 }
 
-extern "C" BongoCatResult bongo_cat_live2d_load(BongoCatLive2D *runtime,
-    const char *directory, const char *setting, bool preset,
-    const BongoCatLive2DRenderOptions *render_options, BongoCatError *error) {
-    if (!runtime) return BONGO_CAT_ERROR_ARGUMENT;
-    bongo_cat::NativeModel *previous = runtime->model;
-    bongo_cat::NativeModel *model = nullptr;
-    bool previous_released = false;
-    try {
-        model = new(std::nothrow) bongo_cat::NativeModel();
-        if (!model) {
-            bongo_cat_error_set(error, BONGO_CAT_ERROR_MEMORY,
-                "Cannot allocate Live2D model");
-            return BONGO_CAT_ERROR_MEMORY;
-        }
-        if (render_options) model->set_render_options(*render_options);
-        if (!model->load(directory, setting, preset, error)) {
-            delete model;
-            return error ? error->code : BONGO_CAT_ERROR_CUBISM;
-        }
-        if (previous) {
-            previous_released = true;
-            previous->release_render_resources();
-            glFinish();
-        }
-        model->reshape(runtime->width, runtime->height);
-        if (!model->load_textures(error)) {
-            BongoCatResult result = error ? error->code : BONGO_CAT_ERROR_CUBISM;
-            delete model;
-            glFinish();
-            restore_previous(runtime, previous, error);
-            glFinish();
-            bongo_cat_platform_trim_memory();
-            return result;
-        }
-        delete previous;
-        runtime->model = model;
-        glFinish();
-        bongo_cat_platform_trim_memory();
-        return BONGO_CAT_OK;
-    } catch (const std::bad_alloc &) {
-        bongo_cat_error_set(error, BONGO_CAT_ERROR_MEMORY,
-            "Out of memory while loading the Live2D model");
-    } catch (const std::exception &exception) {
-        bongo_cat_error_set(error, BONGO_CAT_ERROR_CUBISM,
-            "Live2D model load failed: %s", exception.what());
-    } catch (...) {
-        bongo_cat_error_set(error, BONGO_CAT_ERROR_CUBISM,
-            "Live2D model load failed with an unknown exception");
-    }
-    delete model;
-    if (previous_released) {
-        glFinish();
-        restore_previous(runtime, previous, error);
-        glFinish();
-        bongo_cat_platform_trim_memory();
-    }
-    return error ? error->code : BONGO_CAT_ERROR_CUBISM;
-}
-
 extern "C" bool bongo_cat_live2d_ready(const BongoCatLive2D *runtime) {
     return runtime && runtime->model;
+}
+
+extern "C" bool bongo_cat_live2d_canvas_size(const BongoCatLive2D *runtime,
+    int *width, int *height) {
+    return runtime && runtime->model &&
+        runtime->model->canvas_size(width, height);
+}
+
+extern "C" bool bongo_cat_live2d_frame(const BongoCatLive2D *runtime,
+    BongoCatLive2DFrame *frame) {
+    return runtime && runtime->model && runtime->model->frame(frame);
+}
+
+extern "C" bool bongo_cat_live2d_viewport(const BongoCatLive2D *runtime,
+    int *x, int *y, int *width, int *height) {
+    return runtime && runtime->model &&
+        runtime->model->viewport(x, y, width, height);
 }
 
 extern "C" void bongo_cat_live2d_resize(BongoCatLive2D *runtime, int width, int height) {
@@ -257,22 +187,42 @@ extern "C" bool bongo_cat_live2d_update(BongoCatLive2D *runtime, float elapsed) 
     return runtime && runtime->model && runtime->model->update(elapsed);
 }
 extern "C" void bongo_cat_live2d_draw(BongoCatLive2D *runtime) {
-    if (runtime && runtime->model) runtime->model->draw();
+    if (!runtime) return;
+    unsigned keep = 0, released = 0;
+    for (unsigned i = 0; i < runtime->retired_count; ++i) {
+        BongoCatRetiredModel item = runtime->retired[i];
+        if (item.frames_remaining) item.frames_remaining--;
+        if (!item.frames_remaining) {
+            delete item.model;
+            released++;
+        } else runtime->retired[keep++] = item;
+    }
+    runtime->retired_count = keep;
+    if (released) SDL_Log("[runtime] Live2D resource handoff: "
+        "stage=retirement-complete released=%u queue=%u current_context=%p "
+        "gl_error=0x%x", released, keep, (void *)SDL_GL_GetCurrentContext(),
+        (unsigned)glGetError());
+    if (runtime->model) runtime->model->draw();
 }
 extern "C" void bongo_cat_live2d_set_mirror(BongoCatLive2D *runtime, bool mirror) {
-    if (runtime && runtime->model) runtime->model->set_mirror(mirror);
-}
+    if (runtime && runtime->model) runtime->model->set_mirror(mirror); }
 extern "C" void bongo_cat_live2d_set_render_options(BongoCatLive2D *runtime,
     const BongoCatLive2DRenderOptions *options) {
     if (runtime && runtime->model && options)
-        runtime->model->set_render_options(*options);
-}
+        runtime->model->set_render_options(*options); }
 extern "C" void bongo_cat_live2d_set_dragging(BongoCatLive2D *runtime,
     float x, float y) {
-    if (runtime && runtime->model) runtime->model->set_dragging(x, y);
-}
+    if (runtime && runtime->model) runtime->model->set_dragging(x, y); }
+extern "C" void bongo_cat_live2d_set_centered_dragging(BongoCatLive2D *runtime,
+    float x, float y) {
+    if (runtime && runtime->model) runtime->model->set_dragging(x, y, true); }
 extern "C" void bongo_cat_live2d_prepare_viewer_audit(BongoCatLive2D *runtime) {
     if (runtime && runtime->model) runtime->model->prepare_viewer_audit();
+}
+extern "C" bool bongo_cat_live2d_prepare_cover_capture(
+    BongoCatLive2D *runtime) {
+    return runtime && runtime->model &&
+        runtime->model->prepare_cover_capture();
 }
 extern "C" bool bongo_cat_live2d_set_parameter(BongoCatLive2D *runtime, const char *id, float value) {
     return runtime && runtime->model && runtime->model->set_parameter(id, value);
@@ -285,13 +235,29 @@ extern "C" bool bongo_cat_live2d_parameter(BongoCatLive2D *runtime, const char *
 extern "C" bool bongo_cat_live2d_start_motion(BongoCatLive2D *runtime, const char *group, int index) {
     return runtime && runtime->model && runtime->model->start_motion(group, index);
 }
+extern "C" bool bongo_cat_live2d_restore_motion_state(BongoCatLive2D *runtime,
+    const char *group, int index) {
+    return runtime && runtime->model &&
+        runtime->model->restore_motion_state(group, index);
+}
+extern "C" bool bongo_cat_live2d_preview_motion(BongoCatLive2D *runtime, const char *group, int index) {
+    return runtime && runtime->model && runtime->model->preview_motion(group, index); }
+extern "C" bool bongo_cat_live2d_restore_motion_preview(BongoCatLive2D *runtime) { return runtime && runtime->model && runtime->model->restore_motion_preview(); }
+extern "C" bool bongo_cat_live2d_commit_motion_preview(BongoCatLive2D *runtime, const char *group, int index) {
+    return runtime && runtime->model && runtime->model->commit_motion_preview(group, index); }
+extern "C" bool bongo_cat_live2d_motion_selected(const BongoCatLive2D *runtime, const char *group, int index) { return runtime && runtime->model && runtime->model->motion_selected(group, index); }
+extern "C" bool bongo_cat_live2d_motion_persistent(const BongoCatLive2D *runtime,
+    const char *group, int index) {
+    return runtime && runtime->model &&
+        runtime->model->motion_persistent(group, index); }
+extern "C" bool bongo_cat_live2d_motion_visible(const BongoCatLive2D *runtime, const char *group, int index) {
+    return runtime && runtime->model && runtime->model->motion_visible(group, index); }
+extern "C" bool bongo_cat_live2d_motion_same_toggle(
+    const BongoCatLive2D *runtime, const char *left_group, int left_index,
+    const char *right_group, int right_index) {
+    return runtime && runtime->model && runtime->model->motion_same_toggle(
+        left_group, left_index, right_group, right_index); }
 extern "C" bool bongo_cat_live2d_set_expression(BongoCatLive2D *runtime, int index) {
-    return runtime && runtime->model && runtime->model->set_expression(index);
-}
+    return runtime && runtime->model && runtime->model->set_expression(index); }
 extern "C" int bongo_cat_live2d_expression(const BongoCatLive2D *runtime) {
-    return runtime && runtime->model ? runtime->model->expression() : -1;
-}
-extern "C" bool bongo_cat_live2d_visual_state(const BongoCatLive2D *runtime,
-    BongoCatLive2DVisualState *state) {
-    return runtime && runtime->model && runtime->model->visual_state(state);
-}
+    return runtime && runtime->model ? runtime->model->expression() : -1; }

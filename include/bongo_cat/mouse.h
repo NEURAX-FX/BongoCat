@@ -15,6 +15,10 @@ typedef struct BongoCatMouseTracking {
 void bongo_cat_mouse_target(BongoCatMouseTracking *tracking, double x, double y);
 bool bongo_cat_mouse_step(BongoCatMouseTracking *tracking, float delta_seconds,
     double *x, double *y);
+float bongo_cat_mouse_centered_ratio(double position, double center,
+    double minimum, double maximum);
+void bongo_cat_mouse_drag_coordinates(float x_ratio, float y_ratio,
+    bool horizontal_mirror, float *x, float *y);
 float bongo_cat_mouse_parameter_value(float minimum, float maximum,
     float x_ratio, float y_ratio, char axis, bool mirror);
 

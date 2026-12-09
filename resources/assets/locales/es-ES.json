@@ -9,20 +9,21 @@
     "preference": {
       "title": "Preferencias",
       "cat": {
-        "title": "Pantalla",
+        "title": "Preferencias",
         "labels": {
-          "modelSettings": "Ajustes del modelo",
+          "modelSettings": "Modelo",
           "mirrorMode": "Modo espejo",
           "mouseMirror": "Invertir ratón",
           "mouseCentered": "Ratón centrado en la mascota",
           "ignoreMouse": "Ignorar eventos del ratón",
-          "windowSettings": "Ajustes de la ventana",
+          "windowSettings": "Ventana",
           "passThrough": "Dejar pasar clics",
           "alwaysOnTop": "Siempre visible",
           "keepInScreen": "Mantener en pantalla",
           "windowSize": "Tamaño de la ventana",
           "opacity": "Opacidad",
-          "autoReleaseDelay": "Retardo de liberación automática",
+          "randomExpression": "Expresiones aleatorias",
+          "obsBackground": "Fondo sólido",
           "hideOnHover": "Ocultar al pasar el ratón",
           "maxFPS": "Frecuencia máxima de fotogramas"
         },
@@ -30,6 +31,8 @@
           "passThrough": "Al activarlo, los clics atraviesan la ventana sin afectarla.",
           "alwaysOnTop": "Al activarlo, la ventana permanece por encima de las demás.",
           "keepInScreen": "Al activarlo, la ventana se mantiene automáticamente dentro de los límites de la pantalla.",
+          "obsBackground": "¿La captura de ventana aparece en negro?",
+          "obsBackgroundHelp": "OBS: activa esta opción, usa el método compatible con Windows 7 y elimina el fondo con un filtro de clave de color.",
           "windowSize": "Mueva el ratón al borde de la ventana o mantenga Mayús y arrastre con el botón derecho para cambiar el tamaño.",
           "hideOnHover": "Al activarlo, la ventana se oculta automáticamente al pasar el ratón. Puede definir un retardo; 0 significa ocultar inmediatamente."
         }
@@ -37,10 +40,10 @@
       "general": {
         "title": "General",
         "labels": {
-          "appSettings": "Ajustes de la aplicación",
+          "appSettings": "Aplicación",
           "launchOnStartup": "Iniciar con el sistema",
           "showTrayIcon": "Mostrar icono en la bandeja",
-          "appearanceSettings": "Ajustes de apariencia",
+          "appearanceSettings": "Apariencia",
           "themeMode": "Tema",
           "language": "Idioma",
           "permissionsSettings": "Ajustes de permisos",
@@ -54,6 +57,7 @@
         },
         "hints": {
           "showTrayIcon": "Al activarlo, el icono de la aplicación aparece en la bandeja del sistema.",
+          "autostartFailed": "No se pudo actualizar la configuración de inicio automático",
           "inputMonitoringPermission": "Active la supervisión de entrada para recibir eventos de teclado y ratón del sistema.",
           "inputMonitoringPermissionGuide": "Se necesita el permiso de supervisión de entrada para que la aplicación reciba eventos de teclado y ratón del sistema.\n\nPasos:\n1. Abra Ajustes del Sistema > Privacidad y seguridad > Supervisión de entrada.\n2. Si BongoCat ya aparece en la lista, selecciónelo y pulse el botón \"-\" para eliminarlo.\n3. Pulse el botón \"+\" para buscar y añadir BongoCat.\n4. Reinicie la aplicación para que el permiso tenga efecto.",
           "administratorPermission": "Ejecutar la aplicación como administrador ayuda a capturar con mayor fiabilidad algunas teclas del sistema y eventos de entrada.",
@@ -74,15 +78,27 @@
       },
       "model": {
         "title": "Modelo",
+        "nearbyTitle": "Modelos cercanos",
         "labels": {
-          "deleteModel": "Eliminar modelo",
-          "nearbyModels": "Carpetas cercanas"
+          "deleteModel": "Eliminar modelo"
         },
         "hints": {
-          "deleteSuccess": "Eliminado correctamente",
-          "deleteModel": "¿Seguro que quiere eliminar este modelo?",
+          "deleteSuccess": "Se eliminó \"%s\"",
+          "deleteModel": "¿Seguro que quiere eliminar \"%s\"?",
+          "deleteFailed": "No se pudo eliminar este modelo",
           "importSuccess": "Importado correctamente",
-          "clickOrDragToImport": "Haga clic o arrastre aquí para importar",
+          "importExists": "El modelo ya existe",
+          "importBatchResult": "Importación correcta: %zu; fallida: %zu. Modelos fallidos: %s%s. Primer error: %s",
+          "importMoreFailures": " y %zu más",
+          "importUnknownSource": "fuente desconocida",
+          "importInvalidSource": "La fuente seleccionada ya no existe o no se puede utilizar",
+          "importInvalidFormat": "No se encontró ningún modelo compatible o el paquete del modelo está incompleto",
+          "importFileAccess": "No se pudieron leer o guardar los archivos del modelo. Compruebe los permisos y el espacio disponible en el disco",
+          "importOutOfMemory": "No hay memoria suficiente para importar este modelo",
+          "importLoadFailed": "El modelo se importó, pero no se pudo mostrar",
+          "importFailed": "Error al importar el modelo. Compruebe los archivos seleccionados e inténtelo de nuevo",
+          "clickOrDragToImport": "Haz clic o arrastra una carpeta",
+          "supportedImportFormats": "Compatible con Mver y Tauri",
           "openDirectoryFailed": "No se pudo abrir la carpeta del modelo"
         },
         "tooltips": {
@@ -171,21 +187,42 @@
     }
   },
   "native": {
+    "multiplePets": "Mostrar varias a la vez",
+    "multiplePetsLimit": "Se pueden mostrar hasta 8 mascotas a la vez",
+    "removeDesktopPet": "Cerrar esta mascota de escritorio",
     "modelLoadFailed": "No se puede mostrar este modelo",
     "noBehaviors": "No hay elementos",
+    "preferencesWindowTitle": "BongoCat - Settings",
+    "startup": {
+      "failed": "No se pudo iniciar BongoCat.",
+      "detail": "Consulte el registro de diagnóstico para ver los detalles técnicos.",
+      "diagnosticLog": "Registro de diagnóstico:"
+    },
     "support": {
-      "title": "Apoyar al equipo de desarrollo",
+      "title": "Acerca de",
+      "website": "Sitio web: bongocat.pet",
       "heroText": "Gracias por su apoyo. Cada uso y cada difusión ayudan a BongoCat a seguir creciendo.",
       "version": "Versión de la aplicación",
       "checkUpdate": "Buscar actualizaciones",
       "feedback": "Comentarios",
+      "openLogs": "Abrir registros",
+      "openLogsFailed": "No se pudo abrir la carpeta de registros",
       "latest": "Ya está actualizado",
+      "checkingUpdate": "Comprobando...",
+      "updateAvailable": "Nueva versión disponible:",
+      "updateFailed": "No se pudieron buscar actualizaciones",
+      "downloadUpdate": "Descargar v%s",
+      "openStore": "Abrir Microsoft Store",
+      "viewReleases": "Ver versiones",
+      "openUpdateFailed": "No se pudo abrir la página de actualización",
       "works": "Más aplicaciones",
-      "worksText": "Más software de vladelaina",
-      "refactorDeveloper": "(Desarrollador que reconstruyó BongoCat en C)",
+      "worksText": "Más creaciones de vladelaina que vale la pena probar",
+      "refactorDeveloper": "Desarrollador que reescribió BongoCat en C y que también es su mantenedor actual",
       "community": "Comunidad",
       "qqGroup": "Grupo de QQ",
-      "coffee": "¿Invitar a un café al equipo de desarrollo?"
+      "coffee": "¿Invitar a un café al desarrollador?",
+      "starOnGitHub": "Estrella GitHub!",
+      "by": "por "
     },
     "shortcut": {
       "toggleCat": "Mostrar/ocultar",
@@ -203,6 +240,7 @@
     "select": "Seleccionar",
     "selected": "Seleccionado",
     "import": "Importar",
+    "importing": "Importando...",
     "builtIn": "integrado"
   }
 }

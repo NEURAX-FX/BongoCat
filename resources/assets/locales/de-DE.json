@@ -9,20 +9,21 @@
     "preference": {
       "title": "Einstellungen",
       "cat": {
-        "title": "Anzeige",
+        "title": "Einstellungen",
         "labels": {
-          "modelSettings": "Modelleinstellungen",
+          "modelSettings": "Modell",
           "mirrorMode": "Spiegelmodus",
           "mouseMirror": "Maus spiegeln",
           "mouseCentered": "Maus auf Desktop-Begleiter zentriert",
           "ignoreMouse": "Mausereignisse ignorieren",
-          "windowSettings": "Fenstereinstellungen",
+          "windowSettings": "Fenster",
           "passThrough": "Klicks durchlassen",
           "alwaysOnTop": "Immer im Vordergrund",
           "keepInScreen": "Auf dem Bildschirm halten",
           "windowSize": "Fenstergröße",
           "opacity": "Deckkraft",
-          "autoReleaseDelay": "Verzögerung der automatischen Freigabe",
+          "randomExpression": "Zufällige Ausdrücke",
+          "obsBackground": "Einfarbiger Hintergrund",
           "hideOnHover": "Beim Darüberfahren ausblenden",
           "maxFPS": "Maximale Bildrate"
         },
@@ -30,6 +31,8 @@
           "passThrough": "Wenn aktiviert, gehen Klicks durch das Fenster hindurch, ohne es zu beeinflussen.",
           "alwaysOnTop": "Wenn aktiviert, bleibt das Fenster über allen anderen Fenstern.",
           "keepInScreen": "Wenn aktiviert, bleibt das Fenster automatisch innerhalb der Bildschirmgrenzen.",
+          "obsBackground": "Fensteraufnahme schwarz?",
+          "obsBackgroundHelp": "OBS: Diese Option aktivieren, die Windows-7-Kompatibilitätsmethode verwenden und den Hintergrund mit einem Farbschlüssel-Filter entfernen.",
           "windowSize": "Bewegen Sie die Maus an den Fensterrand oder halten Sie Umschalt gedrückt und ziehen Sie mit der rechten Maustaste.",
           "hideOnHover": "Wenn aktiviert, wird das Fenster beim Darüberfahren mit der Maus automatisch ausgeblendet. Die Verzögerung 0 blendet es sofort aus."
         }
@@ -37,10 +40,10 @@
       "general": {
         "title": "Allgemein",
         "labels": {
-          "appSettings": "Anwendungseinstellungen",
+          "appSettings": "Anwendung",
           "launchOnStartup": "Beim Systemstart ausführen",
           "showTrayIcon": "Infobereichssymbol anzeigen",
-          "appearanceSettings": "Darstellung",
+          "appearanceSettings": "Erscheinungsbild",
           "themeMode": "Design",
           "language": "Sprache",
           "permissionsSettings": "Berechtigungen",
@@ -54,6 +57,7 @@
         },
         "hints": {
           "showTrayIcon": "Wenn aktiviert, wird das Anwendungssymbol im Infobereich angezeigt.",
+          "autostartFailed": "Die Einstellung für den automatischen Start konnte nicht aktualisiert werden",
           "inputMonitoringPermission": "Aktivieren Sie die Eingabeüberwachung, um Tastatur- und Mausereignisse vom System zu empfangen.",
           "inputMonitoringPermissionGuide": "Die Berechtigung zur Eingabeüberwachung ist erforderlich, damit die Anwendung Tastatur- und Mausereignisse vom System empfangen kann.\n\nSchritte:\n1. Öffnen Sie Systemeinstellungen > Datenschutz & Sicherheit > Eingabeüberwachung.\n2. Falls BongoCat bereits aufgeführt ist, wählen Sie es aus und entfernen Sie es mit der Schaltfläche \"-\".\n3. Klicken Sie auf \"+\", um BongoCat zu suchen und hinzuzufügen.\n4. Starten Sie die Anwendung neu, damit die Berechtigung wirksam wird.",
           "administratorPermission": "Als Administrator kann die Anwendung bestimmte Systemtasten und Eingabeereignisse zuverlässiger erfassen.",
@@ -74,15 +78,27 @@
       },
       "model": {
         "title": "Modell",
+        "nearbyTitle": "Nahe Modelle",
         "labels": {
-          "deleteModel": "Modell löschen",
-          "nearbyModels": "Benachbarte Ordner"
+          "deleteModel": "Modell löschen"
         },
         "hints": {
-          "deleteSuccess": "Erfolgreich gelöscht",
-          "deleteModel": "Möchten Sie dieses Modell wirklich löschen?",
+          "deleteSuccess": "\"%s\" wurde gelöscht",
+          "deleteModel": "Möchten Sie \"%s\" wirklich löschen?",
+          "deleteFailed": "Dieses Modell konnte nicht gelöscht werden",
           "importSuccess": "Erfolgreich importiert",
-          "clickOrDragToImport": "Zum Importieren klicken oder hierher ziehen",
+          "importExists": "Modell ist bereits vorhanden",
+          "importBatchResult": "Import erfolgreich: %zu; fehlgeschlagen: %zu. Fehlende Modelle: %s%s. Erster Fehler: %s",
+          "importMoreFailures": " und %zu weitere",
+          "importUnknownSource": "unbekannte Quelle",
+          "importInvalidSource": "Die ausgewählte Quelle ist nicht mehr vorhanden oder kann nicht verwendet werden",
+          "importInvalidFormat": "Es wurde kein unterstütztes Modell gefunden oder das Modellpaket ist unvollständig",
+          "importFileAccess": "Die Modelldateien konnten nicht gelesen oder gespeichert werden. Prüfen Sie die Dateiberechtigungen und den verfügbaren Speicherplatz",
+          "importOutOfMemory": "Zum Importieren dieses Modells ist nicht genügend Arbeitsspeicher verfügbar",
+          "importLoadFailed": "Das Modell wurde importiert, konnte aber nicht angezeigt werden",
+          "importFailed": "Der Modellimport ist fehlgeschlagen. Prüfen Sie die ausgewählten Dateien und versuchen Sie es erneut",
+          "clickOrDragToImport": "Modellordner wählen oder ziehen",
+          "supportedImportFormats": "Unterstützt Mver und Tauri",
           "openDirectoryFailed": "Modellordner konnte nicht geöffnet werden"
         },
         "tooltips": {
@@ -171,21 +187,42 @@
     }
   },
   "native": {
+    "multiplePets": "Mehrere gleichzeitig anzeigen",
+    "multiplePetsLimit": "Bis zu 8 Desktop-Begleiter k\u00f6nnen gleichzeitig angezeigt werden",
+    "removeDesktopPet": "Diesen Desktop-Begleiter schlie\u00dfen",
     "modelLoadFailed": "Dieses Modell kann nicht angezeigt werden",
     "noBehaviors": "Keine Einträge",
+    "preferencesWindowTitle": "BongoCat - Settings",
+    "startup": {
+      "failed": "BongoCat konnte nicht gestartet werden.",
+      "detail": "Technische Details finden Sie im Diagnoseprotokoll.",
+      "diagnosticLog": "Diagnoseprotokoll:"
+    },
     "support": {
-      "title": "Entwicklungsteam unterstützen",
+      "title": "Info",
+      "website": "Website: bongocat.pet",
       "heroText": "Vielen Dank für Ihre Unterstützung. Jede Nutzung und Weitergabe hilft BongoCat, weiter zu wachsen.",
       "version": "Anwendungsversion",
       "checkUpdate": "Nach Updates suchen",
       "feedback": "Feedback",
+      "openLogs": "Protokolle öffnen",
+      "openLogsFailed": "Protokollordner konnte nicht geöffnet werden",
       "latest": "Bereits aktuell",
+      "checkingUpdate": "Wird geprüft...",
+      "updateAvailable": "Neue Version verfügbar:",
+      "updateFailed": "Updates konnten nicht geprüft werden",
+      "downloadUpdate": "Version v%s herunterladen",
+      "openStore": "Microsoft Store öffnen",
+      "viewReleases": "Versionen anzeigen",
+      "openUpdateFailed": "Die Update-Seite konnte nicht geöffnet werden",
       "works": "Weitere Anwendungen",
-      "worksText": "Weitere Software von vladelaina",
-      "refactorDeveloper": "(Entwickler, der BongoCat in C neu aufgebaut hat)",
+      "worksText": "Weitere Werke von vladelaina, die einen Blick wert sind",
+      "refactorDeveloper": "Entwickler, der BongoCat in C neu geschrieben hat und zugleich aktueller Maintainer ist",
       "community": "Community",
       "qqGroup": "QQ-Gruppe",
-      "coffee": "Dem Entwicklungsteam einen Kaffee spendieren?"
+      "coffee": "Dem Entwickler einen Kaffee spendieren?",
+      "starOnGitHub": "GitHub-Stern!",
+      "by": "von "
     },
     "shortcut": {
       "toggleCat": "Ein-/ausblenden",
@@ -203,6 +240,7 @@
     "select": "Auswählen",
     "selected": "Ausgewählt",
     "import": "Importieren",
+    "importing": "Wird importiert...",
     "builtIn": "integriert"
   }
 }

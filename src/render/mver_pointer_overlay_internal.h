@@ -18,6 +18,7 @@ struct BongoCatMverPointerOverlay {
     int image_location;
     unsigned int vao;
     unsigned int vbo;
+    size_t vbo_capacity;
     BongoCatPointerTexture arm;
     BongoCatPointerTexture device;
     BongoCatPointerTexture left;

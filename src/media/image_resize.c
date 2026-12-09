@@ -5,7 +5,7 @@
 #include "bongo_cat/image.h"
 
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>

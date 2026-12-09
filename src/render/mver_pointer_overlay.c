@@ -1,22 +1,31 @@
 #include "mver_pointer_overlay_internal.h"
 #include "bongo_cat/image.h"
 #include "bongo_cat/json.h"
+#include "bongo_cat/model.h"
 #include "bongo_cat/path.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <yyjson.h>
 
 static const char *vertex_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision highp float;\n"
+#else
     "#version 330 core\n"
+#endif
     "layout(location=0) in vec2 pos;layout(location=1) in vec2 uv;"
     "layout(location=2) in vec4 tint;out vec2 tex;out vec4 color;"
     "void main(){gl_Position=vec4(pos,0,1);tex=uv;color=tint;}";
 
 static const char *fragment_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision mediump float;\n"
+#else
     "#version 330 core\n"
+#endif
     "in vec2 tex;in vec4 color;out vec4 outputColor;uniform sampler2D image;"
     "uniform bool textured;void main(){vec4 value=color;"
     "if(textured)value*=texture(image,tex);if(value.a<=.001)discard;"
@@ -72,6 +81,10 @@ void bongo_cat_mver_pointer_overlay_destroy(BongoCatMverPointerOverlay *value) {
     free(value);
 }
 
+void bongo_cat_mver_pointer_overlay_clear(BongoCatMverPointerOverlay *value) {
+    if (value) clear_textures(value);
+}
+
 static bool safe_relative(const char *path) {
     if (!path || !path[0] || path[0] == '/' || path[0] == '\\' || strchr(path, ':'))
         return false;
@@ -117,8 +130,8 @@ bool bongo_cat_mver_pointer_overlay_load(BongoCatMverPointerOverlay *value,
     if (!value || !directory) return false;
     clear_textures(value);
     char metadata[BONGO_CAT_PATH_CAP];
-    if (!bongo_cat_path_join(metadata, sizeof(metadata), directory,
-        ".bongo-cat-mver.json")) return false;
+    if (!bongo_cat_model_adapter_metadata_path(directory, metadata,
+        sizeof(metadata))) return false;
     yyjson_doc *document = bongo_cat_json_read_file(metadata, 0, NULL);
     yyjson_val *root = document ? yyjson_doc_get_root(document) : NULL;
     yyjson_val *pointer = yyjson_obj_get(root, "standardPointer");

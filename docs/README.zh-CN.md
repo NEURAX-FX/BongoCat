@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://bongocat.pet" target="_blank">
-    <img src="../resources/icons/icon.png" alt="BongoCat" width="249">
+    <img src="https://github.com/user-attachments/assets/dd693432-8342-440b-8a92-c9f57a96ffb4" alt="BongoCat" width="249">
   </a>
   <h1><a href="https://bongocat.pet" target="_blank">BongoCat</a></h1>
 </div>
@@ -37,13 +37,16 @@ BongoCat 使用 CMake，需要 C11 编译器、C++17 编译器、CMake 3.24 或�
 
 - **Windows：** Visual Studio 2022（安装“使用 C++ 的桌面开发”工作负载）和 CMake。请使用 MSVC 生成器；MinGW 可构建诊断后端，但不支持 Cubism SDK。
 - **macOS：** Xcode Command Line Tools、CMake 和 Ninja。如果目标架构与主机默认架构不同，请通过 `CMAKE_OSX_ARCHITECTURES` 指定。
-- **Linux（Debian/Ubuntu）：** GCC 或 Clang、Ninja，以及 OpenGL/X11 头文件：
+- **Linux（Debian/Ubuntu）：** GCC 或 Clang、Ninja、OpenGL/X11 头文件、Fontconfig 和 **13.0 或更新版本**的 HarfBuzz Subset：
 
   ```bash
   sudo apt-get update
-  sudo apt-get install -y build-essential cmake ninja-build \
-    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev
+  sudo apt-get install -y build-essential cmake ninja-build pkg-config \
+    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
+    libfontconfig1-dev libharfbuzz-dev fonts-noto-cjk
   ```
+
+  设置窗口通过 Fontconfig 按界面语言匹配 `sans-serif`，不需要指定字体路径。HarfBuzz 负责从字体集合中提取匹配的字面及可变字体实例。旧发行版的软件仓库可能需要另行升级 `harfbuzz-subset`。
 
 ### 🔧 配置与构建
 
@@ -121,7 +124,7 @@ cmake -S . -B build -G Ninja \
 
 BongoCat 源代码和本地运行时采用 [AGPL-3.0-only](../LICENSE) 许可证。
 
-默认内置模型模式（`standard`）仍采用 MIT 许可证。`resources/assets/models/standard`、`keyboard` 和 `gamepad` 中捆绑的模型资源受单独的 [MIT 许可证声明](../resources/assets/LICENSE-MIT) 覆盖。该 MIT 许可证仅适用于模型资源及其配套美术作品，不会改变 BongoCat 源代码或本地运行时的许可证。
+默认内置模型模式（`standard`）仍采用 MIT 许可证。`resources/assets/models/standard`、`keyboard` 和 `gamepad` 中捆绑的模型资源受单独的 [MIT 许可证声明](../LICENSE-MIT) 覆盖。该 MIT 许可证仅适用于模型资源及其配套美术作品，不会改变 BongoCat 源代码或本地运行时的许可证。
 
 ## 🧭 技术架构
 

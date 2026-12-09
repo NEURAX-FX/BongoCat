@@ -9,20 +9,21 @@
     "preference": {
       "title": "Preferences",
       "cat": {
-        "title": "Display",
+        "title": "Preferences",
         "labels": {
-          "modelSettings": "Model Settings",
+          "modelSettings": "Model",
           "mirrorMode": "Mirror Mode",
           "mouseMirror": "Mouse Mirror",
           "mouseCentered": "Mouse Centered on Desktop Pet",
           "ignoreMouse": "Ignore Mouse Events",
-          "windowSettings": "Window Settings",
+          "windowSettings": "Window",
           "passThrough": "Pass Through",
           "alwaysOnTop": "Always on Top",
           "keepInScreen": "Keep on Screen",
           "windowSize": "Window Size",
           "opacity": "Opacity",
-          "autoReleaseDelay": "Auto Release Delay",
+          "randomExpression": "Random Expressions",
+          "obsBackground": "Solid Background",
           "hideOnHover": "Hide on Hover",
           "maxFPS": "Max Frame Rate"
         },
@@ -30,6 +31,8 @@
           "passThrough": "When enabled, clicks pass through the window without affecting it.",
           "alwaysOnTop": "When enabled, the window stays above all other windows.",
           "keepInScreen": "When enabled, the window automatically stays within the screen boundaries.",
+          "obsBackground": "Window capture is black?",
+          "obsBackgroundHelp": "OBS: enable this option, use the Windows 7 compatibility method, and remove the background with a color key filter.",
           "windowSize": "Move mouse to window edge, or hold Shift and right-drag to resize.",
           "hideOnHover": "When enabled, the window hides automatically on mouse hover. You can set a delay; 0 means hide immediately."
         }
@@ -37,10 +40,10 @@
       "general": {
         "title": "General",
         "labels": {
-          "appSettings": "Application Settings",
+          "appSettings": "Application",
           "launchOnStartup": "Launch on Startup",
           "showTrayIcon": "Show Tray Icon",
-          "appearanceSettings": "Appearance Settings",
+          "appearanceSettings": "Appearance",
           "themeMode": "Theme",
           "language": "Language",
           "permissionsSettings": "Permissions Settings",
@@ -54,6 +57,7 @@
         },
         "hints": {
           "showTrayIcon": "When enabled, the app icon is displayed in the system tray.",
+          "autostartFailed": "Unable to update launch-on-startup settings",
           "inputMonitoringPermission": "Enable input monitoring to receive keyboard and mouse events from the system.",
           "inputMonitoringPermissionGuide": "Input Monitoring permission is required for the app to receive keyboard and mouse events from the system.\n\nSteps:\n1. Open System Settings → Privacy & Security → Input Monitoring.\n2. If BongoCat already appears in the list, select it and click the \"-\" button to remove it.\n3. Click the \"+\" button to find and add BongoCat.\n4. Restart the app for the permission to take effect.",
           "administratorPermission": "Running the app as administrator helps capture some system-level keys and input events more reliably.",
@@ -74,15 +78,27 @@
       },
       "model": {
         "title": "Model",
+        "nearbyTitle": "Nearby models",
         "labels": {
-          "deleteModel": "Delete Model",
-          "nearbyModels": "Nearby folders"
+          "deleteModel": "Delete Model"
         },
         "hints": {
-          "deleteSuccess": "Deleted Successfully",
-          "deleteModel": "Are you sure you want to delete this model?",
+          "deleteSuccess": "Deleted \"%s\"",
+          "deleteModel": "Are you sure you want to delete \"%s\"?",
+          "deleteFailed": "Unable to delete this model",
           "importSuccess": "Imported Successfully",
-          "clickOrDragToImport": "Click or drag here to import",
+          "importExists": "Model already exists",
+          "importBatchResult": "Import succeeded: %zu; failed: %zu. Failed models: %s%s. First failure: %s",
+          "importMoreFailures": " and %zu more",
+          "importUnknownSource": "unknown source",
+          "importInvalidSource": "The selected source no longer exists or cannot be used",
+          "importInvalidFormat": "No supported model was found, or the model package is incomplete",
+          "importFileAccess": "The model files could not be read or saved. Check file permissions and available disk space",
+          "importOutOfMemory": "There is not enough memory to import this model",
+          "importLoadFailed": "The model was imported, but it could not be displayed",
+          "importFailed": "Model import failed. Check the selected files and try again",
+          "clickOrDragToImport": "Click or drag a model folder",
+          "supportedImportFormats": "Supports Mver and Tauri formats",
           "openDirectoryFailed": "Unable to open model directory"
         },
         "tooltips": {
@@ -171,21 +187,42 @@
     }
   },
   "native": {
+    "multiplePets": "Display multiple",
+    "multiplePetsLimit": "Up to 8 desktop pets can be displayed at once",
+    "removeDesktopPet": "Close this desktop pet",
     "modelLoadFailed": "Unable to display this model",
     "noBehaviors": "No items",
+    "preferencesWindowTitle": "BongoCat - Settings",
+    "startup": {
+      "failed": "BongoCat could not start.",
+      "detail": "See the diagnostic log for technical details.",
+      "diagnosticLog": "Diagnostic log:"
+    },
     "support": {
-      "title": "Support the Dev Team",
+      "title": "About",
+      "website": "Website: bongocat.pet",
       "heroText": "Thank you for your support. Every use and share helps BongoCat continue to grow.",
       "version": "App version",
       "checkUpdate": "Check for updates",
       "feedback": "Feedback",
+      "openLogs": "Open logs",
+      "openLogsFailed": "Unable to open logs folder",
       "latest": "Already up to date",
+      "checkingUpdate": "Checking...",
+      "updateAvailable": "New version available:",
+      "updateFailed": "Unable to check for updates",
+      "downloadUpdate": "Download v%s",
+      "openStore": "Open Microsoft Store",
+      "viewReleases": "View releases",
+      "openUpdateFailed": "Unable to open the update page",
       "works": "More apps",
-      "worksText": "More software from vladelaina",
-      "refactorDeveloper": "(Developer who rebuilt BongoCat in C)",
+      "worksText": "More from vladelaina, well worth a try",
+      "refactorDeveloper": "Developer who rewrote BongoCat in C and is also its current maintainer",
       "community": "Community",
       "qqGroup": "QQ Group",
-      "coffee": "Buy the development team a coffee?"
+      "coffee": "Buy the developer a coffee?",
+      "starOnGitHub": "Star on GitHub!",
+      "by": "by "
     },
     "shortcut": {
       "toggleCat": "Show/Hide",
@@ -203,6 +240,7 @@
     "select": "Select",
     "selected": "Selected",
     "import": "Import",
+    "importing": "Importing...",
     "builtIn": "built-in"
   }
 }
