@@ -63,9 +63,10 @@
 ## 🛠️ Build From Source
 
 BongoCat uses CMake and requires a C11 compiler, a C++17 compiler, CMake 3.24
-or newer, and desktop OpenGL development files. SDL3, yyjson, stb, miniaudio,
-and Nuklear are downloaded at configure time by default, so the first
-configuration needs network access.
+or newer, and OpenGL ES 3.0 (default on Linux, or via ANGLE on Windows/macOS)
+or desktop OpenGL development files. SDL3, yyjson, stb, miniaudio, and Nuklear
+are downloaded at configure time by default, so the first configuration needs
+network access.
 
 Run the commands below from the project root (the directory containing
 `CMakeLists.txt`).
@@ -74,17 +75,23 @@ Run the commands below from the project root (the directory containing
 
 - **Windows:** Visual Studio 2022 with the Desktop C++ workload and CMake.
   Use the MSVC generator; MinGW can build the diagnostic backend but is not
-  supported for the Cubism SDK.
+  supported for the Cubism SDK. For OpenGL ES 3.0 builds (`BONGO_CAT_USE_GLES=ON`),
+  provide an ANGLE SDK via `BONGO_CAT_ANGLE_DIR` (or `vendor/angle`).
 - **macOS:** Xcode Command Line Tools, CMake, and Ninja. Select an architecture
-  with `CMAKE_OSX_ARCHITECTURES` when it differs from the host default.
-- **Linux (Debian/Ubuntu):** GCC or Clang, Ninja, OpenGL/X11 headers, Fontconfig, and HarfBuzz Subset **13.0 or newer**:
+  with `CMAKE_OSX_ARCHITECTURES` when it differs from the host default. For
+  OpenGL ES 3.0 builds (`BONGO_CAT_USE_GLES=ON`), provide an ANGLE SDK via
+  `BONGO_CAT_ANGLE_DIR` (or `vendor/angle`).
+- **Linux (Debian/Ubuntu):** GCC or Clang, Ninja, OpenGL ES 3.0 / EGL and X11
+  headers, Fontconfig, and HarfBuzz Subset **13.0 or newer**:
 
   ```bash
   sudo apt-get update
   sudo apt-get install -y build-essential cmake ninja-build pkg-config \
-    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
+    libgles2-mesa-dev libegl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
     libfontconfig1-dev libharfbuzz-dev fonts-noto-cjk
   ```
+
+  Install `libgl1-mesa-dev` as well if configuring with `-DBONGO_CAT_USE_GLES=OFF`.
 
   Preferences use Fontconfig's `sans-serif` match for the UI language; no font paths need configuring. HarfBuzz prepares collection faces and named variable-font instances for the atlas. Older distributions may need a newer `harfbuzz-subset` than the one in their repositories.
 
@@ -142,18 +149,23 @@ cmake -S . -B build -G Ninja \
   -DBONGO_CAT_REQUIRE_CUBISM=ON
 ```
 
-The SDK must contain its Core library, Framework sources, and the OpenGL GLEW
-third-party tree in the layout expected by `cmake/Cubism.cmake`. Windows
-Cubism builds require Visual Studio 2022. `BONGO_CAT_REQUIRE_CUBISM=ON` makes
-configuration fail instead of silently selecting the diagnostic backend.
+The SDK must contain its Core library and Framework sources in the layout
+expected by `cmake/Cubism.cmake`; the GLEW third-party tree is only required
+for desktop OpenGL builds (`BONGO_CAT_USE_GLES=OFF`). GLES 3.0 builds use
+Cubism's `StandardES` shaders without GLEW. Windows Cubism builds require
+Visual Studio 2022. `BONGO_CAT_REQUIRE_CUBISM=ON` makes configuration fail
+instead of silently selecting the diagnostic backend.
 
 ### ⚙️ CMake Options
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `BONGO_CAT_FETCH_DEPS` | `ON` | Download the pinned third-party dependencies with CMake `FetchContent`. Set `OFF` only when SDL3, yyjson, stb, miniaudio, and Nuklear are already available to CMake. |
+| `BONGO_CAT_USE_GLES` | `ON` on Linux (or when `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` exists), `OFF` otherwise | Use the OpenGL ES 3.0 rendering backend (`#version 300 es` shaders, Cubism `StandardES`, no GLEW). Uses system `libGLESv2` on Linux and ANGLE on Windows/macOS. |
+| `BONGO_CAT_ANGLE_DIR` | `vendor/angle` | Path to the ANGLE SDK root (`include/`, `lib/`, `bin/`) when building with `BONGO_CAT_USE_GLES=ON` on Windows or macOS. Runtime DLLs/dylibs are staged alongside the executable or app bundle automatically. |
 | `BONGO_CAT_CUBISM_SDK` | `vendor/CubismSdkForNative` | Path to the Cubism SDK for Native. |
 | `BONGO_CAT_REQUIRE_CUBISM` | `OFF` | Fail configuration when a usable Cubism SDK is unavailable. |
+| `BONGO_CAT_WAYLAND_INPUT` | `OFF` | Enable opt-in Linux Wayland input (`KeyboardMonitor` and `ScreenCast` portal; requires `libsystemd`, `gio-unix-2.0`, `libpipewire-0.3`). |
 | `BONGO_CAT_WARNINGS_AS_ERRORS` | `OFF` | Treat native compiler warnings as errors. |
 
 For an offline build with `BONGO_CAT_FETCH_DEPS=OFF`, provide CMake package
@@ -254,13 +266,17 @@ fallback interval. The elapsed model time is capped at 250 ms and split into up
 to eight substeps, targeting no more than 1/30 s per substep.
 
 The normal pet path renders only when the window is visible, not minimized, and
-marked dirty. A frame clears the background, draws the model, and composites
-pointer, key, and effect overlays before calling the platform presenter.
+marked dirty. A frame renders into an offscreen 4x MSAA frame target
+(`src/render/frame_target.c`), clears the background, draws the model, and
+composites pointer, key, and effect overlays before resolving and blitting to
+the single-sampled default surface and calling the platform presenter. Both
+OpenGL ES 3.0 (default on Linux, or via ANGLE on Windows/macOS) and desktop
+OpenGL are supported through a unified header and streaming buffer upload layer.
 Preview operations can request immediate renders, while capture renders may
-skip presentation. macOS and Linux swap the SDL OpenGL window directly.
-Windows swaps directly when layered presentation is inactive and otherwise
-reads back the frame for `UpdateLayeredWindow`. The preferences UI owns a
-separate SDL/OpenGL window and is rendered and presented independently from
+skip presentation. macOS and Linux swap the SDL window directly. Windows swaps
+directly when layered presentation is inactive and otherwise reads back the
+frame for `UpdateLayeredWindow`. The preferences UI owns a separate SDL/GL
+window with a shared context and is rendered and presented independently from
 the pet window.
 
 The C runtime calls the ABI declared in `include/bongo_cat/model.h`. The Live2D
@@ -370,17 +386,18 @@ without the variable to return to the default backend. Evdev mouse following
 uses unaccelerated device motion; Wayland placement, click-through, and
 always-on-top support still depend on the compositor.
 
-### 🖼️ Why OpenGL instead of Vulkan?
+### 🖼️ Why OpenGL / OpenGL ES instead of Vulkan?
 
-We chose OpenGL not because Vulkan is bad, but because BongoCat does not need
-that level of complexity. The app mainly renders one Live2D model, a few UI
-layers, and a transparent desktop window. OpenGL already handles that
-comfortably, and it works naturally with SDL3 and Cubism's OpenGL renderer.
-Moving to Vulkan would mean maintaining much more rendering and synchronization
-code across three desktop platforms, without a noticeable improvement for
-users. For BongoCat's current workload, OpenGL keeps the renderer smaller,
-easier to debug, and easier to maintain while still delivering the performance
-we need.
+We chose OpenGL and OpenGL ES 3.0 not because Vulkan is bad, but because
+BongoCat does not need that level of complexity. The app mainly renders one
+Live2D model, a few UI layers, and a transparent desktop window. OpenGL ES 3.0
+(natively on Linux, or via ANGLE over D3D11/Metal on Windows and macOS) and
+desktop OpenGL already handle that comfortably, and work naturally with SDL3
+and Cubism's OpenGL renderer. Moving to Vulkan would mean maintaining much more
+rendering and synchronization code across three desktop platforms, without a
+noticeable improvement for users. For BongoCat's current workload, OpenGL /
+GLES 3.0 keeps the renderer smaller, easier to debug, and easier to maintain
+while still delivering the performance we need.
 
 
 

@@ -29,22 +29,24 @@
 
 ## 🛠️ 从源码构建
 
-BongoCat 使用 CMake，需要 C11 编译器、C++17 编译器、CMake 3.24 或更高版本，以及桌面 OpenGL 开发文件。默认情况下，SDL3、yyjson、stb、miniaudio 和 Nuklear 会在配置阶段自动下载，因此首次配置需要网络连接。
+BongoCat 使用 CMake，需要 C11 编译器、C++17 编译器、CMake 3.24 或更高版本，以及 OpenGL ES 3.0（Linux 默认，Windows/macOS 可通过 ANGLE 使用）或桌面 OpenGL 开发文件。默认情况下，SDL3、yyjson、stb、miniaudio 和 Nuklear 会在配置阶段自动下载，因此首次配置需要网络连接。
 
 请在项目根目录（包含 `CMakeLists.txt` 的目录）运行以下命令。
 
 ### 📋 平台前置条件
 
-- **Windows：** Visual Studio 2022（安装“使用 C++ 的桌面开发”工作负载）和 CMake。请使用 MSVC 生成器；MinGW 可构建诊断后端，但不支持 Cubism SDK。
-- **macOS：** Xcode Command Line Tools、CMake 和 Ninja。如果目标架构与主机默认架构不同，请通过 `CMAKE_OSX_ARCHITECTURES` 指定。
-- **Linux（Debian/Ubuntu）：** GCC 或 Clang、Ninja、OpenGL/X11 头文件、Fontconfig 和 **13.0 或更新版本**的 HarfBuzz Subset：
+- **Windows：** Visual Studio 2022（安装“使用 C++ 的桌面开发”工作负载）和 CMake。请使用 MSVC 生成器；MinGW 可构建诊断后端，但不支持 Cubism SDK。如需构建 OpenGL ES 3.0 后端（`BONGO_CAT_USE_GLES=ON`），请通过 `BONGO_CAT_ANGLE_DIR`（或 `vendor/angle`）提供 ANGLE SDK。
+- **macOS：** Xcode Command Line Tools、CMake 和 Ninja。如果目标架构与主机默认架构不同，请通过 `CMAKE_OSX_ARCHITECTURES` 指定。如需构建 OpenGL ES 3.0 后端（`BONGO_CAT_USE_GLES=ON`），请通过 `BONGO_CAT_ANGLE_DIR`（或 `vendor/angle`）提供 ANGLE SDK。
+- **Linux（Debian/Ubuntu）：** GCC 或 Clang、Ninja、OpenGL ES 3.0 / EGL 与 X11 头文件、Fontconfig 和 **13.0 或更新版本**的 HarfBuzz Subset：
 
   ```bash
   sudo apt-get update
   sudo apt-get install -y build-essential cmake ninja-build pkg-config \
-    libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
+    libgles2-mesa-dev libegl1-mesa-dev libx11-dev libxi-dev libxfixes-dev \
     libfontconfig1-dev libharfbuzz-dev fonts-noto-cjk
   ```
+
+  如果以 `-DBONGO_CAT_USE_GLES=OFF` 切换回桌面 OpenGL，还需安装 `libgl1-mesa-dev`。
 
   设置窗口通过 Fontconfig 按界面语言匹配 `sans-serif`，不需要指定字体路径。HarfBuzz 负责从字体集合中提取匹配的字面及可变字体实例。旧发行版的软件仓库可能需要另行升级 `harfbuzz-subset`。
 
@@ -94,15 +96,18 @@ cmake -S . -B build -G Ninja \
   -DBONGO_CAT_REQUIRE_CUBISM=ON
 ```
 
-SDK 必须包含 Core 库、Framework 源码，以及 `cmake/Cubism.cmake` 所要求布局中的 OpenGL GLEW 第三方目录。Windows Cubism 构建需要 Visual Studio 2022。`BONGO_CAT_REQUIRE_CUBISM=ON` 会在 SDK 不可用时使配置失败，而不是静默选择诊断后端。
+SDK 必须包含 Core 库与 Framework 源码并符合 `cmake/Cubism.cmake` 要求的目录布局；仅桌面 OpenGL 构建（`BONGO_CAT_USE_GLES=OFF`）需要 OpenGL GLEW 第三方目录，GLES 3.0 构建直接使用 Cubism `StandardES` 着色器且不依赖 GLEW。Windows Cubism 构建需要 Visual Studio 2022。`BONGO_CAT_REQUIRE_CUBISM=ON` 会在 SDK 不可用时使配置失败，而不是静默选择诊断后端。
 
 ### ⚙️ CMake 选项
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `BONGO_CAT_FETCH_DEPS` | `ON` | 使用 CMake `FetchContent` 下载固定版本的第三方依赖。仅当 SDL3、yyjson、stb、miniaudio 和 Nuklear 已可供 CMake 使用时才设为 `OFF`。 |
+| `BONGO_CAT_USE_GLES` | Linux 或存在 `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` 时为 `ON`，否则 `OFF` | 启用 OpenGL ES 3.0 渲染后端（`#version 300 es` 着色器、Cubism `StandardES`、无 GLEW）。Linux 链接系统 `libGLESv2`，Windows/macOS 通过 ANGLE 提供。 |
+| `BONGO_CAT_ANGLE_DIR` | `vendor/angle` | Windows/macOS 启用 `BONGO_CAT_USE_GLES=ON` 时的 ANGLE SDK 根目录（含 `include/`、`lib/`、`bin/`），构建与打包会自动拷贝运行时 DLL/dylib。 |
 | `BONGO_CAT_CUBISM_SDK` | `vendor/CubismSdkForNative` | Cubism SDK for Native 的路径。 |
 | `BONGO_CAT_REQUIRE_CUBISM` | `OFF` | SDK 不可用时使配置失败。 |
+| `BONGO_CAT_WAYLAND_INPUT` | `OFF` | 启用可选 Linux Wayland 输入支持（`KeyboardMonitor` 与 `ScreenCast` portal；需要 `libsystemd`、`gio-unix-2.0`、`libpipewire-0.3`）。 |
 | `BONGO_CAT_WARNINGS_AS_ERRORS` | `OFF` | 将本地编译器警告视为错误。 |
 
 离线构建时将 `BONGO_CAT_FETCH_DEPS=OFF`，并提供 SDL3（包括 `SDL3-static`）和 yyjson 的 CMake 包配置；如果 stb、Nuklear 和 miniaudio 无法自动发现，还需提供其包含目录：
@@ -158,7 +163,7 @@ Windows 低级钩子、macOS Quartz 事件 tap 和 Linux XInput2 监听器运行
 
 每次主循环迭代都会等待 SDL/原生唤醒，或等待最早的帧、UI、动画和指针命中截止时间（最长 250 毫秒）。循环分发排队的 SDL 事件，清空原子输入队列并执行释放恢复，更新窗口和模型刷新状态，然后应用输入参数。启用 Cubism 时，模型截止时间遵循 `settings.model.max_fps`（默认为 60 FPS）；诊断构建使用 100 毫秒的后备间隔。模型经过的时间最多计为 250 毫秒，并拆分为最多八个子步，每个子步目标不超过 1/30 秒。
 
-常规宠物路径仅在窗口可见、未最小化且标记为脏时渲染。每帧先清空背景，绘制模型，再合成指针、按键和效果覆盖层，最后调用平台呈现器。预览操作可以请求立即渲染，截图渲染可以跳过呈现。macOS 和 Linux 直接交换 SDL OpenGL 窗口；Windows 在未启用分层呈现时直接交换，否则读取帧缓冲并调用 `UpdateLayeredWindow`。偏好设置 UI 拥有独立的 SDL/OpenGL 窗口，并单独渲染和呈现。
+常规宠物路径仅在窗口可见、未最小化且标记为脏时渲染。每帧先在离屏 4x MSAA 帧缓冲（`src/render/frame_target.c`）中清空背景、绘制模型并合成指针、按键和效果覆盖层，随后解析并 blit 到单采样默认表面，再调用平台呈现器；渲染层统一支持 OpenGL ES 3.0（Linux 原生或 Windows/macOS ANGLE）与桌面 OpenGL。预览操作可以请求立即渲染，截图渲染可以跳过呈现。macOS 和 Linux 直接交换 SDL 窗口；Windows 在未启用分层呈现时直接交换，否则读取帧缓冲并调用 `UpdateLayeredWindow`。偏好设置 UI 拥有独立的 SDL/GL 窗口和共享上下文，并单独渲染和呈现。
 
 C 运行时调用 `include/bongo_cat/model.h` 中声明的 ABI。Live2D 桥接和 Cubism 实现在 `src/live2d` 中，仅在启用 Cubism SDK 时使用 C++17；其余本地运行时使用 C11。Cubism 类型保持在不透明 C 句柄之后；当 SDK 不可用时，`src/live2d/live2d_stub.c` 提供诊断后端。
 
@@ -218,9 +223,9 @@ flowchart TB
 
 不会。BongoCat 在本地处理键盘和鼠标输入，用于驱动动画和快捷键。它不会记录或上传按键、鼠标操作或其他交互数据。配置也只保存在本地，应用不包含广告、分析工具或用户跟踪代码。执行更新检查时只会请求公开的版本元数据，不会发送输入、配置或使用数据。
 
-### 🖼️ 为什么使用 OpenGL 而不是 Vulkan？
+### 🖼️ 为什么使用 OpenGL / OpenGL ES 而不是 Vulkan？
 
-这不是因为 Vulkan 不好，而是 BongoCat 不需要那种程度的复杂性。应用主要渲染一个 Live2D 模型、少量 UI 图层和透明桌面窗口，OpenGL 已能轻松满足需求，并且能自然地与 SDL3 及 Cubism 的 OpenGL 渲染器配合。迁移到 Vulkan 将需要在三个桌面平台维护更多渲染和同步代码，却不会为用户带来明显提升。对于 BongoCat 当前的工作负载，OpenGL 让渲染器更精简、更易调试和维护，同时仍能提供所需性能。
+这不是因为 Vulkan 不好，而是 BongoCat 不需要那种程度的复杂性。应用主要渲染一个 Live2D 模型、少量 UI 图层和透明桌面窗口，OpenGL ES 3.0（Linux 原生，Windows/macOS 可经 ANGLE 走 D3D11/Metal）和桌面 OpenGL 已能轻松满足需求，并且能自然地与 SDL3 及 Cubism 的 OpenGL 渲染器配合。迁移到 Vulkan 将需要在三个桌面平台维护更多渲染和同步代码，却不会为用户带来明显提升。对于 BongoCat 当前的工作负载，OpenGL / GLES 3.0 让渲染器更精简、更易调试和维护，同时仍能提供所需性能。
 
 ## 🙏 特别感谢
 
