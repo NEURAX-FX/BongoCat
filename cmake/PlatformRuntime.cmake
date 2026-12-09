@@ -44,8 +44,8 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   endif()
   find_package(Fontconfig REQUIRED)
   find_package(PkgConfig REQUIRED)
-  # CFF2-to-CFF1 downgrading in the atlas loader needs HarfBuzz 13.
-  pkg_check_modules(HARFBUZZ_SUBSET REQUIRED IMPORTED_TARGET harfbuzz-subset>=13)
+  # Variable font instancing needs HarfBuzz 6+; CFF2 downgrade uses 13+ when present.
+  pkg_check_modules(HARFBUZZ_SUBSET REQUIRED IMPORTED_TARGET harfbuzz-subset>=6)
   target_link_libraries(bongo_cat_runtime PRIVATE
     Fontconfig::Fontconfig PkgConfig::HARFBUZZ_SUBSET)
 

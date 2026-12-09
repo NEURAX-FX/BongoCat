@@ -69,8 +69,10 @@ static hb_blob_t *static_subset(hb_face_t *face, unsigned instance,
     if (!ranges) ranges = nk_font_default_glyph_ranges();
     for (; ranges[0]; ranges += 2)
         hb_set_add_range(unicodes, ranges[0], ranges[1]);
+#if HB_VERSION_ATLEAST(13, 0, 0)
     hb_subset_input_set_flags(input, hb_subset_input_get_flags(input) |
         HB_SUBSET_FLAGS_DOWNGRADE_CFF2);
+#endif
     hb_face_t *subset = NULL;
     if (hb_set_allocation_successful(unicodes) && pin_instance(input, face, instance))
         subset = hb_subset_or_fail(face, input);
