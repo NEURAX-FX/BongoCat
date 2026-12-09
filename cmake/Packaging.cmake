@@ -4,11 +4,6 @@ install(TARGETS bongo_cat
 install(FILES LICENSE DESTINATION . COMPONENT Runtime)
 install(FILES resources/assets/models/LICENSE DESTINATION assets/models COMPONENT Runtime)
 set(BONGO_CAT_PACKAGE_PRODUCT "BongoCat")
-if(NOT BONGO_CAT_CUBISM_ENABLED)
-  set(BONGO_CAT_PACKAGE_PRODUCT "BongoCat-Diagnostic")
-  install(FILES cmake/DiagnosticBuildNotice.txt DESTINATION .
-    COMPONENT Runtime)
-endif()
 if(UNIX AND NOT APPLE)
   install(DIRECTORY resources/assets DESTINATION . COMPONENT Runtime)
 endif()

@@ -74,15 +74,13 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME model-import-unit COMMAND bongo_cat_mver_import_tests)
 
-  if(BONGO_CAT_CUBISM_ENABLED)
-    add_executable(bongo_cat_motion_state_tests
-      tests/live2d/test_motion_state.cpp)
-    target_include_directories(bongo_cat_motion_state_tests PRIVATE
-      src/live2d tests/support)
-    target_link_libraries(bongo_cat_motion_state_tests PRIVATE
-      bongo_cat_runtime bongo_cat_warnings)
-    add_test(NAME live2d-motion-state COMMAND bongo_cat_motion_state_tests)
-  endif()
+  add_executable(bongo_cat_motion_state_tests
+    tests/live2d/test_motion_state.c)
+  target_include_directories(bongo_cat_motion_state_tests PRIVATE
+    src/live2d tests/support)
+  target_link_libraries(bongo_cat_motion_state_tests PRIVATE
+    bongo_cat_runtime bongo_cat_warnings)
+  add_test(NAME live2d-motion-state COMMAND bongo_cat_motion_state_tests)
 
   if(WIN32)
     add_executable(bongo_cat_windows_capture_tests
@@ -97,5 +95,14 @@ if(BUILD_TESTING)
   if(UNIX AND NOT APPLE)
     target_link_libraries(bongo_cat_ui_tests PRIVATE m)
     target_link_libraries(bongo_cat_app_state_tests PRIVATE m)
+  endif()
+  bongo_cat_enable_release_ipo(
+    bongo_cat_core_tests bongo_cat_i18n_tests bongo_cat_mver_import_tests
+    bongo_cat_motion_state_tests)
+  if(TARGET bongo_cat_font_resolver_tests)
+    bongo_cat_enable_release_ipo(bongo_cat_font_resolver_tests)
+  endif()
+  if(TARGET bongo_cat_windows_capture_tests)
+    bongo_cat_enable_release_ipo(bongo_cat_windows_capture_tests)
   endif()
 endif()

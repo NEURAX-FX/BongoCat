@@ -24,11 +24,6 @@ jobs:
             cmake_arch: x64
           - platform: windows-x86
             cmake_arch: Win32
-    env:
-      CUBISM_SDK_ARCHIVE_URL: ${{ secrets.CUBISM_SDK_ARCHIVE_URL }}
-      CUBISM_SDK_ARCHIVE_SHA256: ${{ secrets.CUBISM_SDK_ARCHIVE_SHA256 }}
-      CUBISM_GLEW_ARCHIVE_URL: ${{ secrets.CUBISM_GLEW_ARCHIVE_URL }}
-      CUBISM_GLEW_ARCHIVE_SHA256: ${{ secrets.CUBISM_GLEW_ARCHIVE_SHA256 }}
 
     steps:
       - name: Checkout source
@@ -46,16 +41,11 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT `
             -Append -Encoding utf8
 
-      - name: Restore licensed Cubism SDK
-        shell: pwsh
-        run: ./.github/scripts/restore-cubism-sdk.ps1
-
       - name: Configure release
         shell: pwsh
         run: |
           cmake -S . -B build-release -G "Visual Studio 17 2022" `
             -A ${{ matrix.cmake_arch }} -T v143 `
-            -DBONGO_CAT_REQUIRE_CUBISM=ON `
             -DBONGO_CAT_WARNINGS_AS_ERRORS=ON
 
       - name: Build release

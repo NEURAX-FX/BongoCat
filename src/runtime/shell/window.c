@@ -8,8 +8,6 @@ static bool set_gl_attributes(int samples) {
     const int major = 3, minor = 0, profile = SDL_GL_CONTEXT_PROFILE_ES;
 #elif defined(__APPLE__)
     const int major = 4, minor = 1, profile = SDL_GL_CONTEXT_PROFILE_CORE;
-#elif defined(BONGO_CAT_HAS_CUBISM)
-    const int major = 3, minor = 3, profile = SDL_GL_CONTEXT_PROFILE_COMPATIBILITY;
 #else
     const int major = 3, minor = 3, profile = SDL_GL_CONTEXT_PROFILE_CORE;
 #endif

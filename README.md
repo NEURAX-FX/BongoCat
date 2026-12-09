@@ -62,21 +62,20 @@
 
 ## 🛠️ Build From Source
 
-BongoCat uses CMake and requires a C11 compiler, a C++17 compiler, CMake 3.24
-or newer, and OpenGL ES 3.0 (default on Linux, or via ANGLE on Windows/macOS)
-or desktop OpenGL development files. SDL3, yyjson, stb, miniaudio, and Nuklear
-are downloaded at configure time by default, so the first configuration needs
-network access.
+BongoCat uses CMake and requires a C11 compiler, CMake 3.24 or newer, and
+OpenGL ES 3.0 (default on Linux, or via ANGLE on Windows/macOS) or desktop
+OpenGL development files. SDL3, PurismCore (MIT Live2D MOC3 core), yyjson,
+stb, miniaudio, and Nuklear are downloaded at configure time by default, so
+the first configuration needs network access.
 
 Run the commands below from the project root (the directory containing
 `CMakeLists.txt`).
 
 ### 📋 Platform Prerequisites
 
-- **Windows:** Visual Studio 2022 with the Desktop C++ workload and CMake.
-  Use the MSVC generator; MinGW can build the diagnostic backend but is not
-  supported for the Cubism SDK. For OpenGL ES 3.0 builds (`BONGO_CAT_USE_GLES=ON`),
-  provide an ANGLE SDK via `BONGO_CAT_ANGLE_DIR` (or `vendor/angle`).
+- **Windows:** Visual Studio 2022 (or MinGW/Clang) with CMake. For OpenGL ES
+  3.0 builds (`BONGO_CAT_USE_GLES=ON`), provide an ANGLE SDK via
+  `BONGO_CAT_ANGLE_DIR` (or `vendor/angle`).
 - **macOS:** Xcode Command Line Tools, CMake, and Ninja. Select an architecture
   with `CMAKE_OSX_ARCHITECTURES` when it differs from the host default. For
   OpenGL ES 3.0 builds (`BONGO_CAT_USE_GLES=ON`), provide an ANGLE SDK via
@@ -134,37 +133,20 @@ configuration explicitly:
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-### 🎭 Live2D / Cubism SDK (Optional)
+### 🎭 Live2D Runtime (PurismCore)
 
-If the Cubism SDK is not present, CMake emits a warning and builds the
-diagnostic backend. This backend is intended for startup and platform
-diagnostics; it does not provide Live2D model rendering. To build the full
-runtime, install a compatible Cubism SDK for Native and either place it at
-`vendor/CubismSdkForNative` or pass its location explicitly:
-
-```bash
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DBONGO_CAT_CUBISM_SDK=/path/to/CubismSdkForNative \
-  -DBONGO_CAT_REQUIRE_CUBISM=ON
-```
-
-The SDK must contain its Core library and Framework sources in the layout
-expected by `cmake/Cubism.cmake`; the GLEW third-party tree is only required
-for desktop OpenGL builds (`BONGO_CAT_USE_GLES=OFF`). GLES 3.0 builds use
-Cubism's `StandardES` shaders without GLEW. Windows Cubism builds require
-Visual Studio 2022. `BONGO_CAT_REQUIRE_CUBISM=ON` makes configuration fail
-instead of silently selecting the diagnostic backend.
+BongoCat uses the open-source [PurismCore](https://github.com/SakuraMotion/PurismCore)
+(MIT license, v6 ABI) together with a clean-room C11 Live2D runtime (`src/live2d/`).
+No proprietary Live2D Cubism SDK or Cubism Native Framework is required.
 
 ### ⚙️ CMake Options
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `BONGO_CAT_FETCH_DEPS` | `ON` | Download the pinned third-party dependencies with CMake `FetchContent`. Set `OFF` only when SDL3, yyjson, stb, miniaudio, and Nuklear are already available to CMake. |
-| `BONGO_CAT_USE_GLES` | `ON` on Linux (or when `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` exists), `OFF` otherwise | Use the OpenGL ES 3.0 rendering backend (`#version 300 es` shaders, Cubism `StandardES`, no GLEW). Uses system `libGLESv2` on Linux and ANGLE on Windows/macOS. |
+| `BONGO_CAT_FETCH_DEPS` | `ON` | Download the pinned third-party dependencies (SDL3, PurismCore, yyjson, stb, miniaudio, Nuklear) with CMake `FetchContent`. |
+| `BONGO_CAT_USE_GLES` | `ON` on Linux (or when `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` exists), `OFF` otherwise | Use the OpenGL ES 3.0 rendering backend (`#version 300 es` shaders). Uses system `libGLESv2` on Linux and ANGLE on Windows/macOS. |
 | `BONGO_CAT_ANGLE_DIR` | `vendor/angle` | Path to the ANGLE SDK root (`include/`, `lib/`, `bin/`) when building with `BONGO_CAT_USE_GLES=ON` on Windows or macOS. Runtime DLLs/dylibs are staged alongside the executable or app bundle automatically. |
-| `BONGO_CAT_CUBISM_SDK` | `vendor/CubismSdkForNative` | Path to the Cubism SDK for Native. |
-| `BONGO_CAT_REQUIRE_CUBISM` | `OFF` | Fail configuration when a usable Cubism SDK is unavailable. |
+| `BONGO_CAT_PURISM_CORE_DIR` | `""` | Optional local path to a PurismCore source tree for offline builds. |
 | `BONGO_CAT_WAYLAND_INPUT` | `OFF` | Enable opt-in Linux Wayland input (`KeyboardMonitor` and `ScreenCast` portal; requires `libsystemd`, `gio-unix-2.0`, `libpipewire-0.3`). |
 | `BONGO_CAT_WARNINGS_AS_ERRORS` | `OFF` | Treat native compiler warnings as errors. |
 
@@ -279,11 +261,10 @@ frame for `UpdateLayeredWindow`. The preferences UI owns a separate SDL/GL
 window with a shared context and is rendered and presented independently from
 the pet window.
 
-The C runtime calls the ABI declared in `include/bongo_cat/model.h`. The Live2D
-bridge and Cubism implementation live in `src/live2d` and use C++17 only when
-the Cubism SDK is enabled; the rest of the native runtime uses C11. Cubism
-types remain behind opaque C handles, while `src/live2d/live2d_stub.c` provides
-the diagnostic backend when the SDK is unavailable.
+The C11 runtime calls the Live2D ABI declared in `include/bongo_cat/model.h`.
+The clean-room Live2D implementation in `src/live2d/` runs directly on top of
+open-source PurismCore (MIT) with embedded GLSL ES 3.0 / GL 3.3 Core shaders,
+requiring no C++ compiler and no proprietary Live2D SDK or Framework.
 
 
 ```mermaid

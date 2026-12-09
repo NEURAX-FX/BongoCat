@@ -29,13 +29,13 @@
 
 ## 🛠️ 从源码构建
 
-BongoCat 使用 CMake，需要 C11 编译器、C++17 编译器、CMake 3.24 或更高版本，以及 OpenGL ES 3.0（Linux 默认，Windows/macOS 可通过 ANGLE 使用）或桌面 OpenGL 开发文件。默认情况下，SDL3、yyjson、stb、miniaudio 和 Nuklear 会在配置阶段自动下载，因此首次配置需要网络连接。
+BongoCat 使用 CMake，仅需 C11 编译器、CMake 3.24 或更高版本，以及 OpenGL ES 3.0（Linux 默认，Windows/macOS 可通过 ANGLE 使用）或桌面 OpenGL 开发文件。默认情况下，SDL3、PurismCore（MIT 协议 Live2D MOC3 内核）、yyjson、stb、miniaudio 和 Nuklear 会在配置阶段自动下载，因此首次配置需要网络连接。
 
 请在项目根目录（包含 `CMakeLists.txt` 的目录）运行以下命令。
 
 ### 📋 平台前置条件
 
-- **Windows：** Visual Studio 2022（安装“使用 C++ 的桌面开发”工作负载）和 CMake。请使用 MSVC 生成器；MinGW 可构建诊断后端，但不支持 Cubism SDK。如需构建 OpenGL ES 3.0 后端（`BONGO_CAT_USE_GLES=ON`），请通过 `BONGO_CAT_ANGLE_DIR`（或 `vendor/angle`）提供 ANGLE SDK。
+- **Windows：** Visual Studio 2022（或 MinGW/Clang）与 CMake。如需构建 OpenGL ES 3.0 后端（`BONGO_CAT_USE_GLES=ON`），请通过 `BONGO_CAT_ANGLE_DIR`（或 `vendor/angle`）提供 ANGLE SDK。
 - **macOS：** Xcode Command Line Tools、CMake 和 Ninja。如果目标架构与主机默认架构不同，请通过 `CMAKE_OSX_ARCHITECTURES` 指定。如需构建 OpenGL ES 3.0 后端（`BONGO_CAT_USE_GLES=ON`），请通过 `BONGO_CAT_ANGLE_DIR`（或 `vendor/angle`）提供 ANGLE SDK。
 - **Linux（Debian/Ubuntu）：** GCC 或 Clang、Ninja、OpenGL ES 3.0 / EGL 与 X11 头文件、Fontconfig 和 **13.0 或更新版本**的 HarfBuzz Subset：
 
@@ -85,28 +85,18 @@ ctest --test-dir build --output-on-failure
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-### 🎭 Live2D / Cubism SDK（可选）
+### 🎭 Live2D 运行时（PurismCore）
 
-如果未找到 Cubism SDK，CMake 会发出警告并构建诊断后端。该后端用于启动和平台诊断，不提供 Live2D 模型渲染。要构建完整运行时，请安装兼容的 Cubism SDK for Native，将其放置在 `vendor/CubismSdkForNative`，或显式传入路径：
-
-```bash
-cmake -S . -B build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DBONGO_CAT_CUBISM_SDK=/path/to/CubismSdkForNative \
-  -DBONGO_CAT_REQUIRE_CUBISM=ON
-```
-
-SDK 必须包含 Core 库与 Framework 源码并符合 `cmake/Cubism.cmake` 要求的目录布局；仅桌面 OpenGL 构建（`BONGO_CAT_USE_GLES=OFF`）需要 OpenGL GLEW 第三方目录，GLES 3.0 构建直接使用 Cubism `StandardES` 着色器且不依赖 GLEW。Windows Cubism 构建需要 Visual Studio 2022。`BONGO_CAT_REQUIRE_CUBISM=ON` 会在 SDK 不可用时使配置失败，而不是静默选择诊断后端。
+BongoCat 直接基于开源的 [PurismCore](https://github.com/SakuraMotion/PurismCore)（MIT 协议，v6 ABI）与自研纯 C11 Live2D 运行时（`src/live2d/`），完全不依赖任何闭源 Live2D Cubism SDK 或 Cubism Native Framework。
 
 ### ⚙️ CMake 选项
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `BONGO_CAT_FETCH_DEPS` | `ON` | 使用 CMake `FetchContent` 下载固定版本的第三方依赖。仅当 SDL3、yyjson、stb、miniaudio 和 Nuklear 已可供 CMake 使用时才设为 `OFF`。 |
-| `BONGO_CAT_USE_GLES` | Linux 或存在 `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` 时为 `ON`，否则 `OFF` | 启用 OpenGL ES 3.0 渲染后端（`#version 300 es` 着色器、Cubism `StandardES`、无 GLEW）。Linux 链接系统 `libGLESv2`，Windows/macOS 通过 ANGLE 提供。 |
+| `BONGO_CAT_FETCH_DEPS` | `ON` | 使用 CMake `FetchContent` 下载固定版本的第三方依赖（SDL3、PurismCore、yyjson、stb、miniaudio、Nuklear）。 |
+| `BONGO_CAT_USE_GLES` | Linux 或存在 `BONGO_CAT_ANGLE_DIR/include/GLES3/gl3.h` 时为 `ON`，否则 `OFF` | 启用 OpenGL ES 3.0 渲染后端（`#version 300 es` 着色器）。Linux 链接系统 `libGLESv2`，Windows/macOS 通过 ANGLE 提供。 |
 | `BONGO_CAT_ANGLE_DIR` | `vendor/angle` | Windows/macOS 启用 `BONGO_CAT_USE_GLES=ON` 时的 ANGLE SDK 根目录（含 `include/`、`lib/`、`bin/`），构建与打包会自动拷贝运行时 DLL/dylib。 |
-| `BONGO_CAT_CUBISM_SDK` | `vendor/CubismSdkForNative` | Cubism SDK for Native 的路径。 |
-| `BONGO_CAT_REQUIRE_CUBISM` | `OFF` | SDK 不可用时使配置失败。 |
+| `BONGO_CAT_PURISM_CORE_DIR` | `""` | 可选的本地 PurismCore 源码路径（用于离线构建）。 |
 | `BONGO_CAT_WAYLAND_INPUT` | `OFF` | 启用可选 Linux Wayland 输入支持（`KeyboardMonitor` 与 `ScreenCast` portal；需要 `libsystemd`、`gio-unix-2.0`、`libpipewire-0.3`）。 |
 | `BONGO_CAT_WARNINGS_AS_ERRORS` | `OFF` | 将本地编译器警告视为错误。 |
 
@@ -165,7 +155,7 @@ Windows 低级钩子、macOS Quartz 事件 tap 和 Linux XInput2 监听器运行
 
 常规宠物路径仅在窗口可见、未最小化且标记为脏时渲染。每帧先在离屏 4x MSAA 帧缓冲（`src/render/frame_target.c`）中清空背景、绘制模型并合成指针、按键和效果覆盖层，随后解析并 blit 到单采样默认表面，再调用平台呈现器；渲染层统一支持 OpenGL ES 3.0（Linux 原生或 Windows/macOS ANGLE）与桌面 OpenGL。预览操作可以请求立即渲染，截图渲染可以跳过呈现。macOS 和 Linux 直接交换 SDL 窗口；Windows 在未启用分层呈现时直接交换，否则读取帧缓冲并调用 `UpdateLayeredWindow`。偏好设置 UI 拥有独立的 SDL/GL 窗口和共享上下文，并单独渲染和呈现。
 
-C 运行时调用 `include/bongo_cat/model.h` 中声明的 ABI。Live2D 桥接和 Cubism 实现在 `src/live2d` 中，仅在启用 Cubism SDK 时使用 C++17；其余本地运行时使用 C11。Cubism 类型保持在不透明 C 句柄之后；当 SDK 不可用时，`src/live2d/live2d_stub.c` 提供诊断后端。
+纯 C11 运行时调用 `include/bongo_cat/model.h` 中声明的 ABI。`src/live2d/` 中的自研 Live2D 运行时直接构建在开源 PurismCore（MIT）之上，内置 GLSL ES 3.0 / GL 3.3 Core 着色器，无需 C++ 编译器，也不包含任何闭源 Live2D SDK 或 Framework 代码。
 
 ```mermaid
 flowchart TB

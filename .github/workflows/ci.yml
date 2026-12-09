@@ -193,18 +193,9 @@ jobs:
             platform: macos-arm64
             cmake_arch: arm64
     runs-on: ${{ matrix.os }}
-    env:
-      CUBISM_SDK_ARCHIVE_URL: ${{ secrets.CUBISM_SDK_ARCHIVE_URL }}
-      CUBISM_SDK_ARCHIVE_SHA256: ${{ secrets.CUBISM_SDK_ARCHIVE_SHA256 }}
-      CUBISM_GLEW_ARCHIVE_URL: ${{ secrets.CUBISM_GLEW_ARCHIVE_URL }}
-      CUBISM_GLEW_ARCHIVE_SHA256: ${{ secrets.CUBISM_GLEW_ARCHIVE_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
-
-      - name: Restore licensed Cubism SDK
-        shell: pwsh
-        run: ./.github/scripts/restore-cubism-sdk.ps1
 
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
@@ -219,7 +210,6 @@ jobs:
           cmake -S . -B build-package -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_arch }} \
-            -DBONGO_CAT_REQUIRE_CUBISM=ON \
             -DBONGO_CAT_WARNINGS_AS_ERRORS=ON
 
       - name: Build release
@@ -237,7 +227,7 @@ jobs:
           $name = (Get-Content build-package/bongocat-package-name.txt -Raw).Trim()
           $platform = "${{ matrix.platform }}"
           if ($name -notmatch "^BongoCat-$([regex]::Escape($version))-$platform$") {
-            throw "Cubism desktop package is not production-ready: $name"
+            throw "Desktop package is not production-ready: $name"
           }
 
           cmake --build build-package --target package
@@ -278,25 +268,15 @@ jobs:
             cmake_arch: Win32
             store_arch: ''
     runs-on: windows-2022
-    env:
-      CUBISM_SDK_ARCHIVE_URL: ${{ secrets.CUBISM_SDK_ARCHIVE_URL }}
-      CUBISM_SDK_ARCHIVE_SHA256: ${{ secrets.CUBISM_SDK_ARCHIVE_SHA256 }}
-      CUBISM_GLEW_ARCHIVE_URL: ${{ secrets.CUBISM_GLEW_ARCHIVE_URL }}
-      CUBISM_GLEW_ARCHIVE_SHA256: ${{ secrets.CUBISM_GLEW_ARCHIVE_SHA256 }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v5
-
-      - name: Restore licensed Cubism SDK
-        shell: pwsh
-        run: ./.github/scripts/restore-cubism-sdk.ps1
 
       - name: Configure Store release
         shell: pwsh
         run: |
           cmake -S . -B build-store -G "Visual Studio 17 2022" `
             -A ${{ matrix.cmake_arch }} -T v143 `
-            -DBONGO_CAT_REQUIRE_CUBISM=ON `
             -DBONGO_CAT_WARNINGS_AS_ERRORS=ON
 
       - name: Build Store release
