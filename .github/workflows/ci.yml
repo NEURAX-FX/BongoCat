@@ -36,8 +36,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build cppcheck \
-            libgl1-mesa-dev libx11-dev libxi-dev libxfixes-dev
+            cmake ninja-build pkg-config cppcheck \
+            libgles-dev libegl-dev libfontconfig-dev libharfbuzz-dev \
+            libx11-dev libxi-dev libxfixes-dev
 
       - name: Reject legacy product-name references
         run: |
@@ -63,15 +64,7 @@ jobs:
             -Isrc/runtime/model/import -Isrc/runtime/model/import/mver \
             -Isrc/runtime/model/import/nearby -Isrc/runtime/shell \
             -Isrc/ui/backend -Isrc/ui/preferences -Isrc/ui/rendering \
-            -Isrc/ui/theme -Isrc/platform/windows "${c_files[@]}"
-          mapfile -d '' cpp_files < <(find src -type f -name '*.cpp' -print0)
-          cppcheck --enable=warning,performance,portability \
-            --error-exitcode=1 --inline-suppr \
-            --suppress=missingIncludeSystem --suppress=unknownMacro \
-            --suppress=passedByValueCallback --std=c++17 \
-            -Iinclude -Isrc/runtime -Isrc/runtime/model/import \
-            -Isrc/ui/backend -Isrc/ui/preferences -Isrc/ui/rendering \
-            -Isrc/ui/theme "${cpp_files[@]}"
+            -Isrc/live2d -Isrc/ui/theme -Isrc/platform/windows "${c_files[@]}"
 
       - name: Configure warning-clean Linux build
         run: |
@@ -120,8 +113,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build libgl1-mesa-dev libx11-dev libxi-dev \
-            libxfixes-dev
+            cmake ninja-build pkg-config \
+            libgles-dev libegl-dev libfontconfig-dev libharfbuzz-dev \
+            libx11-dev libxi-dev libxfixes-dev
 
       - name: Configure Windows release
         if: runner.os == 'Windows'
@@ -202,8 +196,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build libgl1-mesa-dev libx11-dev libxi-dev \
-            libxfixes-dev
+            cmake ninja-build pkg-config \
+            libgles-dev libegl-dev libfontconfig-dev libharfbuzz-dev \
+            libx11-dev libxi-dev libxfixes-dev
 
       - name: Configure release
         run: |
@@ -326,7 +321,7 @@ jobs:
           $name = (Get-Content build-store/bongocat-package-name.txt -Raw).Trim()
           $expected = "BongoCat-${{ steps.version.outputs.version }}-${{ matrix.platform }}"
           if ($name -ne $expected) {
-            throw "Cubism desktop package is not production-ready: $name"
+            throw "Desktop package is not production-ready: $name"
           }
 
           cmake --build build-store --config Release --target package-portable

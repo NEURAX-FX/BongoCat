@@ -79,12 +79,14 @@ static void build_mask_groups(L2dRenderer *r, const csmModel *model) {
     int gcap = 16;
     r->mask_groups = (L2dMaskGroup *)calloc((size_t)gcap, sizeof(L2dMaskGroup));
     r->mask_group_count = 0;
+    if (!r->drawable_mask_group || !r->sorted_drawables || !r->mask_groups) return;
 
     for (int d = 0; d < dc; ++d) {
         r->drawable_mask_group[d] = -1;
         if (mcounts[d] <= 0 || !masks[d]) continue;
         int mc = mcounts[d];
         int *sorted = (int *)malloc((size_t)mc * sizeof(int));
+        if (!sorted) continue;
         memcpy(sorted, masks[d], (size_t)mc * sizeof(int));
         qsort(sorted, (size_t)mc, sizeof(int), cmp_int);
         int found = -1;
@@ -100,8 +102,10 @@ static void build_mask_groups(L2dRenderer *r, const csmModel *model) {
         } else {
             if (r->mask_group_count == gcap) {
                 gcap *= 2;
-                r->mask_groups = (L2dMaskGroup *)realloc(r->mask_groups,
+                L2dMaskGroup *ng = (L2dMaskGroup *)realloc(r->mask_groups,
                     (size_t)gcap * sizeof(L2dMaskGroup));
+                if (!ng) { free(sorted); continue; }
+                r->mask_groups = ng;
             }
             int gid = r->mask_group_count++;
             r->mask_groups[gid].masks = sorted;
