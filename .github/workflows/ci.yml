@@ -5,6 +5,11 @@ on:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: Include macOS builds (macos-x64, macos-arm64)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -97,12 +102,6 @@ jobs:
           - os: ubuntu-latest
             platform: linux-x64
             cmake_arch: ''
-          - os: macos-15-intel
-            platform: macos-x64
-            cmake_arch: x86_64
-          - os: macos-15
-            platform: macos-arm64
-            cmake_arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout source
@@ -166,6 +165,38 @@ jobs:
         if: runner.os != 'Windows'
         run: ctest --test-dir build --output-on-failure
 
+  build-macos:
+    name: build / ${{ matrix.platform }}
+    if: github.event_name == 'workflow_dispatch' && inputs.include_macos
+    needs: quality
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            platform: macos-x64
+            cmake_arch: x86_64
+          - os: macos-15
+            platform: macos-arm64
+            cmake_arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+
+      - name: Configure macOS release
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.cmake_arch }} \
+            -DBONGO_CAT_WARNINGS_AS_ERRORS=ON
+
+      - name: Build macOS release
+        run: bash .github/scripts/build-unix.sh cmake --build build --parallel 2
+
+      - name: Test macOS release
+        run: ctest --test-dir build --output-on-failure
+
   desktop-package:
     name: package / ${{ matrix.platform }}
     if: >-
@@ -180,12 +211,6 @@ jobs:
           - os: ubuntu-latest
             platform: linux-x64
             cmake_arch: ''
-          - os: macos-15-intel
-            platform: macos-x64
-            cmake_arch: x86_64
-          - os: macos-15
-            platform: macos-arm64
-            cmake_arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout source
