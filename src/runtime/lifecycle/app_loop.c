@@ -1,10 +1,11 @@
 #include "runtime.h"
 #include "model_cover.h"
 #include "bongo_cat/overlay.h"
+#include "bongo_cat/frame_target.h"
 #include "bongo_cat/preferences.h"
 #include "bongo_cat/tray.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 static void handle_event(BongoCatApp *app, const SDL_Event *event) {
     if (bongo_cat_update_event(app->update, event)) return;
@@ -36,8 +37,13 @@ static bool render(BongoCatApp *app, bool present) {
     app->render_retry_ns = 0;
     int width, height;
     SDL_GetWindowSizeInPixels(app->window, &width, &height);
+    bool offscreen = app->frame_target &&
+        bongo_cat_frame_target_begin(app->frame_target, width, height,
+            app->render_msaa_samples);
     glViewport(0, 0, width, height);
+#ifdef GL_MULTISAMPLE
     glEnable(GL_MULTISAMPLE);
+#endif
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     bongo_cat_window_clear_background(app);
@@ -67,6 +73,7 @@ static bool render(BongoCatApp *app, bool present) {
     bongo_cat_overlay_draw_effect(app->overlay, app->settings.model.mirror);
     bongo_cat_overlay_draw_pointer_after_keys(app->overlay);
     glViewport(0, 0, width, height);
+    if (offscreen) bongo_cat_frame_target_resolve(app->frame_target);
     bool cover_handled = true;
     if (cover_requested) {
         if (!cover_ready) {
@@ -79,11 +86,15 @@ static bool render(BongoCatApp *app, bool present) {
     }
     if (cover_requested) app->dirty = true;
     if (!present) {
+        if (offscreen) bongo_cat_frame_target_blit_to_screen(
+            app->frame_target, width, height);
         app->dirty = true;
         return cover_handled;
     }
     bongo_cat_frame_audit(app, width, height);
     bongo_cat_window_capture_pointer_hit(app);
+    if (offscreen) bongo_cat_frame_target_blit_to_screen(
+        app->frame_target, width, height);
     if (!bongo_cat_platform_present(&app->platform, width, height)) {
         app->dirty = true;
         app->render_retry_ns = now + 1000000000ull;

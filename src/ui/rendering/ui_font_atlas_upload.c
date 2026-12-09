@@ -1,6 +1,6 @@
 #include "ui_font_atlas_internal.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 bool bongo_cat_ui_font_upload_atlas(BongoCatUIBackend *ui) {
     int width = 0, height = 0;

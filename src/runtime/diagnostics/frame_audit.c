@@ -1,8 +1,9 @@
 #include "runtime.h"
 #include "bongo_cat/file.h"
+#include "bongo_cat/frame_target.h"
 #include "bongo_cat/path.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,8 +59,13 @@ static void log_first_frame(BongoCatApp *app, int width, int height) {
     }
     unsigned long long total = (unsigned long long)width * height;
     int sample_buffers = 0, sample_count = 0;
-    SDL_GL_GetAttribute(SDL_GL_MULTISAMPLEBUFFERS, &sample_buffers);
-    SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &sample_count);
+    if (bongo_cat_frame_target_valid(app->frame_target)) {
+        sample_count = bongo_cat_frame_target_samples(app->frame_target);
+        sample_buffers = sample_count > 0 ? 1 : 0;
+    } else {
+        SDL_GL_GetAttribute(SDL_GL_MULTISAMPLEBUFFERS, &sample_buffers);
+        SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &sample_count);
+    }
     SDL_Log("First-frame pixels: size=%dx%d total=%llu alpha=%llu opaque=%llu "
         "rgb_colored=%llu visible_colored=%llu black_with_alpha=%llu "
         "transparent=%llu "

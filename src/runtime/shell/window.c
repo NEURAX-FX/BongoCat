@@ -1,10 +1,12 @@
 #include "runtime.h"
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdio.h>
 
 static bool set_gl_attributes(int samples) {
     SDL_GL_ResetAttributes();
-#ifdef __APPLE__
+#ifdef BONGO_CAT_USE_GLES
+    const int major = 3, minor = 0, profile = SDL_GL_CONTEXT_PROFILE_ES;
+#elif defined(__APPLE__)
     const int major = 4, minor = 1, profile = SDL_GL_CONTEXT_PROFILE_CORE;
 #elif defined(BONGO_CAT_HAS_CUBISM)
     const int major = 3, minor = 3, profile = SDL_GL_CONTEXT_PROFILE_COMPATIBILITY;
@@ -45,22 +47,61 @@ static bool try_window(BongoCatApp *app, bool transparent, int samples,
     return true;
 }
 
+#if defined(BONGO_CAT_USE_GLES) && (defined(_WIN32) || defined(__APPLE__))
+static void configure_angle_hints(void) {
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+#ifdef __APPLE__
+    const char *base = SDL_GetBasePath();
+    if (!base || !base[0]) return;
+    static const char *prefixes[] = {"../Frameworks/", ""};
+    if (!SDL_GetHint(SDL_HINT_EGL_LIBRARY)) {
+        for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+            char path[BONGO_CAT_PATH_CAP];
+            int n = snprintf(path, sizeof(path), "%s%slibEGL.dylib",
+                base, prefixes[i]);
+            if (n > 0 && (size_t)n < sizeof(path) &&
+                SDL_GetPathInfo(path, NULL)) {
+                SDL_SetHint(SDL_HINT_EGL_LIBRARY, path);
+                break;
+            }
+        }
+    }
+    if (!SDL_GetHint(SDL_HINT_OPENGL_LIBRARY)) {
+        for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+            char path[BONGO_CAT_PATH_CAP];
+            int n = snprintf(path, sizeof(path), "%s%slibGLESv2.dylib",
+                base, prefixes[i]);
+            if (n > 0 && (size_t)n < sizeof(path) &&
+                SDL_GetPathInfo(path, NULL)) {
+                SDL_SetHint(SDL_HINT_OPENGL_LIBRARY, path);
+                break;
+            }
+        }
+    }
+#endif
+}
+#endif
+
 BongoCatResult bongo_cat_window_create(BongoCatApp *app, BongoCatError *error) {
     SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+#if defined(BONGO_CAT_USE_GLES) && (defined(_WIN32) || defined(__APPLE__))
+    configure_angle_hints();
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
         bongo_cat_error_set(error, BONGO_CAT_ERROR_PLATFORM,
             "SDL initialization failed: %s", SDL_GetError());
         return BONGO_CAT_ERROR_PLATFORM;
     }
-    /* Keep a lower-cost MSAA path for drivers that cannot provide 4 samples. */
-    const int options[][2] = {{true, 4}, {true, 2}, {true, 0}, {false, 0}};
+    /* MSAA is handled by the offscreen frame target so the default surface
+       stays single-sampled and portable across desktop GL and GLES/ANGLE. */
+    const bool options[] = {true, false};
     char failure[256] = {0};
     bool force_fallback = SDL_getenv("BONGO_CAT_TEST_GL_FALLBACK") != NULL;
+    app->render_msaa_samples = force_fallback ? 0 : 4;
+    if (force_fallback)
+        SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Test requested OpenGL fallback");
     for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
-        if (force_fallback && options[i][1] > 0) {
-            SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO, "Test requested OpenGL fallback"); continue;
-        }
-        if (try_window(app, options[i][0], options[i][1], failure, sizeof(failure))) {
+        if (try_window(app, options[i], 0, failure, sizeof(failure))) {
             int sample_buffers = 0, sample_count = 0;
             SDL_GL_GetAttribute(SDL_GL_MULTISAMPLEBUFFERS, &sample_buffers);
             SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &sample_count);
@@ -68,8 +109,8 @@ BongoCatResult bongo_cat_window_create(BongoCatApp *app, BongoCatError *error) {
             const GLubyte *renderer = glGetString(GL_RENDERER);
             const GLubyte *version = glGetString(GL_VERSION);
             SDL_Log("[runtime] OpenGL window ready (transparent=%d, MSAA=%d, "
-                "sample_buffers=%d, sample_count=%d)", options[i][0], options[i][1],
-                sample_buffers, sample_count);
+                "sample_buffers=%d, sample_count=%d)", options[i],
+                app->render_msaa_samples, sample_buffers, sample_count);
             SDL_Log("[runtime] OpenGL context: vendor=%s renderer=%s version=%s",
                 vendor ? (const char *)vendor : "unknown",
                 renderer ? (const char *)renderer : "unknown",

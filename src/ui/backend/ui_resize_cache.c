@@ -31,7 +31,7 @@ bool bongo_cat_ui_resize_cache_capture(BongoCatUIBackend *ui) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     GLint previous = GL_BACK;
     glGetIntegerv(GL_READ_BUFFER, &previous);
-    glReadBuffer(GL_FRONT);
+    glReadBuffer(GL_BACK);
     glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 0, 0,
         width, height, 0);
     glReadBuffer((GLenum)previous);
@@ -77,12 +77,10 @@ bool bongo_cat_ui_resize_cache_present(BongoCatUIBackend *ui) {
         &projection[0][0]);
     ui->gl.active_texture(GL_TEXTURE0);
     ui->gl.bind_vertex_array(ui->vao);
-    ui->gl.bind_buffer(GL_ARRAY_BUFFER, ui->vbo);
-    ui->gl.buffer_data(GL_ARRAY_BUFFER, sizeof(vertices), vertices,
-        GL_STREAM_DRAW);
-    ui->gl.bind_buffer(GL_ELEMENT_ARRAY_BUFFER, ui->ebo);
-    ui->gl.buffer_data(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices,
-        GL_STREAM_DRAW);
+    bongo_cat_gl_upload_stream(&ui->gl, GL_ARRAY_BUFFER, ui->vbo,
+        &ui->vbo_capacity, vertices, sizeof(vertices));
+    bongo_cat_gl_upload_stream(&ui->gl, GL_ELEMENT_ARRAY_BUFFER, ui->ebo,
+        &ui->ebo_capacity, indices, sizeof(indices));
     glBindTexture(GL_TEXTURE_2D, ui->resize_cache_texture);
     glDrawElements(GL_TRIANGLES, 6,
         sizeof(nk_draw_index) == 2 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT, NULL);

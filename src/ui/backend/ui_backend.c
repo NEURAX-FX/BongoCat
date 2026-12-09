@@ -16,13 +16,21 @@ typedef struct UIVertex {
 } UIVertex;
 
 static const char *vertex_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision highp float;\n"
+#else
     "#version 330 core\n"
+#endif
     "layout(location=0) in vec2 Position;layout(location=1) in vec2 TexCoord;"
     "layout(location=2) in vec4 Color;uniform mat4 Projection;"
     "out vec2 FragUV;out vec4 FragColor;"
     "void main(){FragUV=TexCoord;FragColor=Color;gl_Position=Projection*vec4(Position,0,1);}";
 static const char *fragment_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision mediump float;\n"
+#else
     "#version 330 core\n"
+#endif
     "in vec2 FragUV;in vec4 FragColor;uniform sampler2D Texture;out vec4 OutColor;"
     "void main(){OutColor=FragColor*texture(Texture,FragUV);}";
 static BongoCatUIBackend *context_backend;
@@ -159,7 +167,7 @@ static void convert(BongoCatUIBackend *ui) {
         &ui->commands, &vertices, &elements, &config);
     ui->last_vertex_bytes = vertices.allocated;
     ui->last_element_bytes = elements.allocated;
-    if (vertices.allocated >= sizeof(UIVertex)) {
+    if (ui->check_gl_errors && vertices.allocated >= sizeof(UIVertex)) {
         const UIVertex *sample = ui->vertices;
         size_t count = vertices.allocated / sizeof(*sample);
         ui->nonzero_alpha_vertices = 0; ui->max_alpha = 0;
@@ -168,12 +176,10 @@ static void convert(BongoCatUIBackend *ui) {
             if (sample[i].color[3] > ui->max_alpha) ui->max_alpha = sample[i].color[3];
         }
     }
-    ui->gl.bind_buffer(GL_ARRAY_BUFFER, ui->vbo);
-    ui->gl.buffer_data(GL_ARRAY_BUFFER, (GLsizeiptr)vertices.allocated,
-        ui->vertices, GL_STREAM_DRAW);
-    ui->gl.bind_buffer(GL_ELEMENT_ARRAY_BUFFER, ui->ebo);
-    ui->gl.buffer_data(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)elements.allocated,
-        ui->elements, GL_STREAM_DRAW);
+    bongo_cat_gl_upload_stream(&ui->gl, GL_ARRAY_BUFFER, ui->vbo,
+        &ui->vbo_capacity, ui->vertices, vertices.allocated);
+    bongo_cat_gl_upload_stream(&ui->gl, GL_ELEMENT_ARRAY_BUFFER, ui->ebo,
+        &ui->ebo_capacity, ui->elements, elements.allocated);
 }
 
 void bongo_cat_ui_render(BongoCatUIBackend *ui) {
@@ -183,7 +189,8 @@ void bongo_cat_ui_render(BongoCatUIBackend *ui) {
     SDL_GetWindowSizeInPixels(ui->window, &pixel_width, &pixel_height);
     float projection[4][4] = {{2.0f / width, 0, 0, 0}, {0, -2.0f / height, 0, 0},
         {0, 0, -1, 0}, {-1, 1, 0, 1}};
-    bongo_cat_gl_clear_errors();
+    if (ui->check_gl_errors) bongo_cat_gl_clear_errors();
+    ui->gl.bind_vertex_array(ui->vao);
     convert(ui);
     glViewport(0, 0, pixel_width, pixel_height);
     glEnable(GL_BLEND);
@@ -197,7 +204,6 @@ void bongo_cat_ui_render(BongoCatUIBackend *ui) {
     ui->gl.uniform_1i(ui->texture_location, 0);
     ui->gl.uniform_matrix_4fv(ui->projection_location, 1, GL_FALSE, &projection[0][0]);
     ui->gl.active_texture(GL_TEXTURE0);
-    ui->gl.bind_vertex_array(ui->vao);
     const struct nk_draw_command *command;
     const nk_draw_index *offset = NULL;
     float sx = pixel_width / width, sy = pixel_height / height;
@@ -222,7 +228,7 @@ void bongo_cat_ui_render(BongoCatUIBackend *ui) {
        the commands that were just presented. */
     if (ui->last_draw_commands < 256) trim_commands(ui);
     glDisable(GL_SCISSOR_TEST);
-    ui->last_gl_error = glGetError();
+    ui->last_gl_error = ui->check_gl_errors ? glGetError() : GL_NO_ERROR;
 }
 
 void bongo_cat_ui_trim_idle(BongoCatUIBackend *ui) {

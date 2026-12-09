@@ -3,7 +3,7 @@
 #include "preferences_gl.h"
 #include "ui_catime.h"
 #include "bongo_cat/memory_policy.h"
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 
 #define PREF_WIDTH 900.0f

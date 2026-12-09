@@ -9,7 +9,7 @@
 #include "ui_paint.h"
 #include "bongo_cat/memory_policy.h"
 #include "bongo_cat/tray.h"
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 #include <stdio.h>
 typedef struct RootStyle { struct nk_vec2 padding, group_padding, spacing;

@@ -1,6 +1,6 @@
 #include "ui_font_atlas.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <string.h>
 
 bool bongo_cat_ui_font_atlas_reload(BongoCatUIBackend *ui,

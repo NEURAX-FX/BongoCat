@@ -4,7 +4,7 @@
 #include "bongo_cat/path.h"
 
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 
 static unsigned int load(BongoCatPreferences *value, const char *name,

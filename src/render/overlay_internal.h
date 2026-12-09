@@ -5,7 +5,7 @@
 #include "bongo_cat/gl_api.h"
 #include "mver_pointer_overlay.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 typedef struct TextureSlot {
     char path[BONGO_CAT_PATH_CAP];

@@ -12,6 +12,7 @@
 typedef struct BongoCatAudio BongoCatAudio;
 typedef struct BongoCatTray BongoCatTray;
 typedef struct BongoCatOverlay BongoCatOverlay;
+typedef struct BongoCatFrameTarget BongoCatFrameTarget;
 typedef struct BongoCatPreferences BongoCatPreferences;
 typedef struct BongoCatI18n BongoCatI18n;
 typedef struct BongoCatMultiPetRuntime BongoCatMultiPetRuntime;
@@ -49,6 +50,8 @@ typedef struct BongoCatApp {
     BongoCatUpdateService *update;
     SDL_Window *window;
     void *gl_context;
+    BongoCatFrameTarget *frame_target;
+    int render_msaa_samples;
     char settings_path[BONGO_CAT_PATH_CAP];
     char session_path[BONGO_CAT_PATH_CAP];
     char config_root[BONGO_CAT_PATH_CAP];

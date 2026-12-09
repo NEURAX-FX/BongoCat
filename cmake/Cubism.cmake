@@ -6,11 +6,12 @@ set(CUBISM_GLEW_PATH "${BONGO_CAT_CUBISM_SDK}/Samples/OpenGL/thirdParty/glew")
 # project compatible with current CMake releases without patching vendor files.
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 
-foreach(PATH IN ITEMS CUBISM_FRAMEWORK_PATH CUBISM_GLEW_PATH)
-  if(NOT EXISTS "${${PATH}}")
-    message(FATAL_ERROR "Incomplete Cubism SDK: ${${PATH}} is missing")
-  endif()
-endforeach()
+if(NOT EXISTS "${CUBISM_FRAMEWORK_PATH}")
+  message(FATAL_ERROR "Incomplete Cubism SDK: ${CUBISM_FRAMEWORK_PATH} is missing")
+endif()
+if(NOT BONGO_CAT_USE_GLES AND NOT EXISTS "${CUBISM_GLEW_PATH}")
+  message(FATAL_ERROR "Incomplete Cubism SDK: ${CUBISM_GLEW_PATH} is missing")
+endif()
 
 add_library(Live2DCubismCore STATIC IMPORTED GLOBAL)
 if(WIN32)
@@ -46,9 +47,11 @@ set_target_properties(Live2DCubismCore PROPERTIES
   IMPORTED_LOCATION "${CUBISM_CORE_LIBRARY}"
   INTERFACE_INCLUDE_DIRECTORIES "${CUBISM_CORE_PATH}/include")
 
-set(BUILD_UTILS OFF CACHE BOOL "" FORCE)
-add_subdirectory("${CUBISM_GLEW_PATH}/build/cmake" "${CMAKE_BINARY_DIR}/cubism-glew"
-  EXCLUDE_FROM_ALL)
+if(NOT BONGO_CAT_USE_GLES)
+  set(BUILD_UTILS OFF CACHE BOOL "" FORCE)
+  add_subdirectory("${CUBISM_GLEW_PATH}/build/cmake" "${CMAKE_BINARY_DIR}/cubism-glew"
+    EXCLUDE_FROM_ALL)
+endif()
 set(FRAMEWORK_SOURCE OpenGL)
 add_subdirectory("${CUBISM_FRAMEWORK_PATH}" "${CMAKE_BINARY_DIR}/cubism-framework")
 include(cmake/CubismUserModelSafety.cmake)
@@ -56,15 +59,23 @@ bongo_cat_harden_cubism_user_model(Framework)
 include(cmake/CubismShaderOptimize.cmake)
 bongo_cat_optimize_cubism_shaders(Framework)
 
-if(WIN32)
-  target_compile_definitions(Framework PUBLIC CSM_TARGET_WIN_GL GLEW_NO_GLU)
-elseif(APPLE)
-  target_compile_definitions(Framework PUBLIC CSM_TARGET_MAC_GL GLEW_NO_GLU)
+if(BONGO_CAT_USE_GLES)
+  target_compile_definitions(Framework PUBLIC CSM_TARGET_HARMONYOS_ES3)
+  target_include_directories(Framework SYSTEM PUBLIC
+    "${CUBISM_FRAMEWORK_PATH}/src"
+    "${CUBISM_CORE_PATH}/include")
+  target_link_libraries(Framework PUBLIC Live2DCubismCore ${BONGO_CAT_GL_TARGET})
 else()
-  target_compile_definitions(Framework PUBLIC CSM_TARGET_LINUX_GL GLEW_NO_GLU)
+  if(WIN32)
+    target_compile_definitions(Framework PUBLIC CSM_TARGET_WIN_GL GLEW_NO_GLU)
+  elseif(APPLE)
+    target_compile_definitions(Framework PUBLIC CSM_TARGET_MAC_GL GLEW_NO_GLU)
+  else()
+    target_compile_definitions(Framework PUBLIC CSM_TARGET_LINUX_GL GLEW_NO_GLU)
+  endif()
+  target_include_directories(Framework SYSTEM PUBLIC
+    "${CUBISM_FRAMEWORK_PATH}/src"
+    "${CUBISM_CORE_PATH}/include"
+    "${CUBISM_GLEW_PATH}/include")
+  target_link_libraries(Framework PUBLIC Live2DCubismCore glew_s)
 endif()
-target_include_directories(Framework SYSTEM PUBLIC
-  "${CUBISM_FRAMEWORK_PATH}/src"
-  "${CUBISM_CORE_PATH}/include"
-  "${CUBISM_GLEW_PATH}/include")
-target_link_libraries(Framework PUBLIC Live2DCubismCore glew_s)

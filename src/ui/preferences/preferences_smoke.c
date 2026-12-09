@@ -3,7 +3,7 @@
 #include "bongo_cat/file.h"
 #include "bongo_cat/path.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdint.h>
 #include <stdio.h>
 

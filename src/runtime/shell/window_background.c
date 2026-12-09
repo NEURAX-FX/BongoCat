@@ -1,6 +1,6 @@
 #include "runtime.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 void bongo_cat_window_clear_background(BongoCatApp *app) {
     BongoCatWindowPreferences *window = &app->settings.window;

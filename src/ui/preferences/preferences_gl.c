@@ -1,7 +1,7 @@
 #include "preferences_gl.h"
 #include "preferences_state.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdio.h>
 
 static bool fail(BongoCatPreferences *value, const char *message) {

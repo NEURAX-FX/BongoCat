@@ -24,6 +24,7 @@ set(BONGO_CAT_MEDIA_SOURCES
 
 set(BONGO_CAT_RENDER_SOURCES
   src/render/gl_api.c
+  src/render/frame_target.c
   src/render/overlay.c
   src/render/overlay_draw.c
   src/render/mver_pointer_overlay.c

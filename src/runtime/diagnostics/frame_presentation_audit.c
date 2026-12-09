@@ -1,6 +1,7 @@
 #include "runtime.h"
+#include "bongo_cat/frame_target.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -51,7 +52,11 @@ static void log_gl_presentation_state(BongoCatApp *app) {
     GLint depth_bits = 0, stencil_bits = 0, sample_buffers = 0, samples = 0;
     GLboolean double_buffer = GL_FALSE, stereo = GL_FALSE;
     GLenum before = glGetError();
+#ifdef GL_DRAW_BUFFER
     glGetIntegerv(GL_DRAW_BUFFER, &draw_buffer);
+#elif defined(GL_DRAW_BUFFER0)
+    glGetIntegerv(GL_DRAW_BUFFER0, &draw_buffer);
+#endif
     glGetIntegerv(GL_READ_BUFFER, &read_buffer);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_framebuffer);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_framebuffer);
@@ -63,8 +68,12 @@ static void log_gl_presentation_state(BongoCatApp *app) {
     glGetIntegerv(GL_STENCIL_BITS, &stencil_bits);
     glGetIntegerv(GL_SAMPLE_BUFFERS, &sample_buffers);
     glGetIntegerv(GL_SAMPLES, &samples);
+#ifdef GL_DOUBLEBUFFER
     glGetBooleanv(GL_DOUBLEBUFFER, &double_buffer);
+#endif
+#ifdef GL_STEREO
     glGetBooleanv(GL_STEREO, &stereo);
+#endif
     GLenum after = glGetError();
     int sdl_double_buffer = -1, accelerated = -1, retained = -1;
     SDL_GL_GetAttribute(SDL_GL_DOUBLEBUFFER, &sdl_double_buffer);
@@ -136,6 +145,32 @@ static void log_post_present_buffer(const char *name, GLenum buffer) {
         valid && hash == audit.rendered_hash, before, after, restore_error);
     free(pixels);
 }
+static void log_post_present_resolved(BongoCatApp *app) {
+    if (!bongo_cat_frame_target_valid(app->frame_target)) return;
+    size_t total = (size_t)audit.width * (size_t)audit.height;
+    size_t bytes = total * 4;
+    unsigned char *pixels = calloc(1, bytes);
+    if (!pixels) return;
+    bool valid = bongo_cat_frame_target_read_rgba(app->frame_target,
+        audit.width, audit.height, pixels);
+    unsigned long long alpha = 0, visible = 0, nonblack = 0;
+    for (size_t index = 0; index < bytes; index += 4) {
+        unsigned sum = (unsigned)pixels[index] + pixels[index + 1] +
+            pixels[index + 2];
+        alpha += pixels[index + 3] > 8;
+        nonblack += sum > 30;
+        visible += pixels[index + 3] > 8 && sum > 30;
+    }
+    uint64_t hash = pixel_hash(pixels, bytes);
+    SDL_Log("Post-presentation OpenGL buffer: name=resolved size=%dx%d "
+        "valid=%d alpha=%.2f%% nonblack=%.2f%% visible=%.2f%% "
+        "rgba_hash=0x%016llx matches_pre_swap=%d",
+        audit.width, audit.height, valid, 100.0 * alpha / total,
+        100.0 * nonblack / total, 100.0 * visible / total,
+        (unsigned long long)hash, valid && hash == audit.rendered_hash);
+    free(pixels);
+}
+
 
 void bongo_cat_frame_presented_audit(BongoCatApp *app) {
     if (!app || !app->smoke || audit.presented || !audit.prepared) return;
@@ -160,7 +195,7 @@ void bongo_cat_frame_presented_audit(BongoCatApp *app) {
     SDL_Log("Windows presented path: source=%p proxy=%p proxy_visible=%d",
         (void *)source, (void *)proxy, proxy_visible);
     if (!proxy_visible) {
-        log_post_present_buffer("front", GL_FRONT);
+        log_post_present_resolved(app);
         log_post_present_buffer("back", GL_BACK);
     } else {
         SDL_Log("Post-presentation OpenGL front-buffer readback skipped: "
@@ -173,7 +208,7 @@ void bongo_cat_frame_presented_audit(BongoCatApp *app) {
         bongo_cat_windows_diagnostics_probe_capture(proxy, "layered-proxy");
     }
 #else
-    log_post_present_buffer("front", GL_FRONT);
+    log_post_present_resolved(app);
     log_post_present_buffer("back", GL_BACK);
 #endif
 }

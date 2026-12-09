@@ -4,20 +4,28 @@
 #include "bongo_cat/model.h"
 #include "bongo_cat/path.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <yyjson.h>
 
 static const char *vertex_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision highp float;\n"
+#else
     "#version 330 core\n"
+#endif
     "layout(location=0) in vec2 pos;layout(location=1) in vec2 uv;"
     "layout(location=2) in vec4 tint;out vec2 tex;out vec4 color;"
     "void main(){gl_Position=vec4(pos,0,1);tex=uv;color=tint;}";
 
 static const char *fragment_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision mediump float;\n"
+#else
     "#version 330 core\n"
+#endif
     "in vec2 tex;in vec4 color;out vec4 outputColor;uniform sampler2D image;"
     "uniform bool textured;void main(){vec4 value=color;"
     "if(textured)value*=texture(image,tex);if(value.a<=.001)discard;"

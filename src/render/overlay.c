@@ -2,18 +2,26 @@
 #include "bongo_cat/image.h"
 #include "bongo_cat/path.h"
 #include <SDL3/SDL_log.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static const char *vertex_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision highp float;\n"
+#else
     "#version 330 core\n"
+#endif
     "layout(location=0) in vec2 pos; layout(location=1) in vec2 uv;\n"
     "out vec2 tex; uniform bool mirror;\n"
     "void main(){float x=mirror?-pos.x:pos.x;gl_Position=vec4(x,pos.y,0,1);tex=uv;}";
 static const char *fragment_source =
+#ifdef BONGO_CAT_USE_GLES
+    "#version 300 es\nprecision mediump float;\n"
+#else
     "#version 330 core\n"
+#endif
     "in vec2 tex; out vec4 color; uniform sampler2D image;\n"
     "uniform bool erase_left;uniform bool erase_right;\n"
     "void main(){color=texture(image,tex);if(color.a<=.001)discard;"

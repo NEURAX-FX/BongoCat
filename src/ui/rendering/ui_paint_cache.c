@@ -1,6 +1,6 @@
 #include "ui_paint_cache.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stddef.h>
 #include <string.h>
 

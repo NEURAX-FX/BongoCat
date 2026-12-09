@@ -1,7 +1,8 @@
 #include "runtime.h"
+#include "bongo_cat/frame_target.h"
 #include "bongo_cat/preferences.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 bool bongo_cat_window_visible_at_pointer(BongoCatApp *app, float x, float y) {
     int width, height, pixel_width, pixel_height;
@@ -17,16 +18,15 @@ bool bongo_cat_window_visible_at_pointer(BongoCatApp *app, float x, float y) {
     SDL_Window *previous_window = SDL_GL_GetCurrentWindow();
     SDL_GLContext previous_context = SDL_GL_GetCurrentContext();
     if (!SDL_GL_MakeCurrent(app->window, app->gl_context)) return false;
-    GLint previous_buffer;
     GLubyte pixel[4] = {0};
-    glGetIntegerv(GL_READ_BUFFER, &previous_buffer);
-    glReadBuffer(GL_FRONT);
-    glReadPixels(pixel_x, pixel_y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
-    if (pixel[3] <= 8) {
+    if (!bongo_cat_frame_target_read_pixel(app->frame_target,
+            pixel_x, pixel_y, pixel)) {
+        GLint previous_buffer = GL_BACK;
+        glGetIntegerv(GL_READ_BUFFER, &previous_buffer);
         glReadBuffer(GL_BACK);
         glReadPixels(pixel_x, pixel_y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+        glReadBuffer((GLenum)previous_buffer);
     }
-    glReadBuffer((GLenum)previous_buffer);
     if (previous_window && previous_context)
         SDL_GL_MakeCurrent(previous_window, previous_context);
     return pixel[3] > 8;

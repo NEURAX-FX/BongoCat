@@ -9,7 +9,7 @@
 #include <Motion/ACubismMotion.hpp>
 #include <Math/CubismMatrix44.hpp>
 #include <Rendering/OpenGL/CubismRenderer_OpenGLES2.hpp>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <map>
 #include <set>
 #include <string>

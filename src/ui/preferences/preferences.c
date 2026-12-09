@@ -10,7 +10,7 @@
 #include "ui_catime.h"
 #include "ui_native_theme.h"
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdlib.h>
 
 int bongo_cat_preferences_resolved_theme(const BongoCatPreferences *value) {

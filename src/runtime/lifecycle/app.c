@@ -3,13 +3,14 @@
 #include "bongo_cat/file.h"
 #include "bongo_cat/i18n.h"
 #include "bongo_cat/path.h"
+#include "bongo_cat/frame_target.h"
 #include "bongo_cat/overlay.h"
 #include "bongo_cat/preferences.h"
 #include "bongo_cat/tray.h"
 #ifdef BONGO_CAT_WAYLAND_INPUT
 #include "linux_wayland_input.h"
 #endif
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +84,10 @@ bool bongo_cat_app_initialize(BongoCatApp *app, int argc, char **argv,
     if (!app->i18n) SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", optional.message);
     if (bongo_cat_window_create(app, error) != BONGO_CAT_OK) return false;
     bongo_cat_startup_stage(app, "window-ready");
+    optional = (BongoCatError){0};
+    app->frame_target = bongo_cat_frame_target_create(&optional);
+    if (!app->frame_target) SDL_LogWarn(SDL_LOG_CATEGORY_VIDEO,
+        "Offscreen frame target disabled: %s", optional.message);
     if (bongo_cat_platform_init(&app->platform, app->window, &app->input, error) != BONGO_CAT_OK) return false;
     bongo_cat_window_apply(app);
     bongo_cat_startup_stage(app, "platform-ready");

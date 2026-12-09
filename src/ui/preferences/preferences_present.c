@@ -5,7 +5,7 @@
 #include "ui_paint.h"
 #include "bongo_cat/memory_policy.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 void bongo_cat_preferences_render(BongoCatPreferences *value) {
     if (!value || !value->window || !value->visible) return;
@@ -67,8 +67,11 @@ void bongo_cat_preferences_render(BongoCatPreferences *value) {
         value->transparent_window ? 0.0f : palette.background.b / 255.0f,
         value->transparent_window ? 0.0f : 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    value->ui.check_gl_errors = value->app->smoke;
     bongo_cat_ui_render(&value->ui);
     bongo_cat_preferences_smoke_frame(value);
+    if (value->live_resize_active)
+        bongo_cat_ui_resize_cache_capture(&value->ui);
     if (!SDL_GL_SwapWindow(value->window)) {
         value->render_dirty = true;
         value->render_retry_ns = now + 1000000000ull;

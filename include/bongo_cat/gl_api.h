@@ -2,7 +2,7 @@
 #define BONGO_CAT_GL_API_H
 
 #include "bongo_cat/common.h"
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,6 +28,9 @@ typedef struct BongoCatGL {
     PFNGLGENBUFFERSPROC gen_buffers;
     PFNGLBINDBUFFERPROC bind_buffer;
     PFNGLBUFFERDATAPROC buffer_data;
+    PFNGLBUFFERSUBDATAPROC buffer_sub_data;
+    PFNGLMAPBUFFERRANGEPROC map_buffer_range;
+    PFNGLUNMAPBUFFERPROC unmap_buffer;
     PFNGLDELETEBUFFERSPROC delete_buffers;
     PFNGLENABLEVERTEXATTRIBARRAYPROC enable_attribute;
     PFNGLVERTEXATTRIBPOINTERPROC attribute_pointer;
@@ -37,12 +40,26 @@ typedef struct BongoCatGL {
     PFNGLACTIVETEXTUREPROC active_texture;
     PFNGLBLENDEQUATIONPROC blend_equation;
     PFNGLBLENDFUNCSEPARATEPROC blend_func_separate;
+    PFNGLGENFRAMEBUFFERSPROC gen_framebuffers;
+    PFNGLBINDFRAMEBUFFERPROC bind_framebuffer;
+    PFNGLDELETEFRAMEBUFFERSPROC delete_framebuffers;
+    PFNGLFRAMEBUFFERTEXTURE2DPROC framebuffer_texture_2d;
+    PFNGLFRAMEBUFFERRENDERBUFFERPROC framebuffer_renderbuffer;
+    PFNGLCHECKFRAMEBUFFERSTATUSPROC check_framebuffer_status;
+    PFNGLGENRENDERBUFFERSPROC gen_renderbuffers;
+    PFNGLBINDRENDERBUFFERPROC bind_renderbuffer;
+    PFNGLDELETERENDERBUFFERSPROC delete_renderbuffers;
+    PFNGLRENDERBUFFERSTORAGEPROC renderbuffer_storage;
+    PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC renderbuffer_storage_multisample;
+    PFNGLBLITFRAMEBUFFERPROC blit_framebuffer;
 } BongoCatGL;
 
 bool bongo_cat_gl_load(BongoCatGL *gl, BongoCatError *error);
 bool bongo_cat_gl_clear_errors(void);
 unsigned int bongo_cat_gl_program(BongoCatGL *gl, const char *vertex, const char *fragment,
     BongoCatError *error);
+void bongo_cat_gl_upload_stream(BongoCatGL *gl, GLenum target, GLuint buffer,
+    size_t *capacity, const void *data, size_t size);
 
 #ifdef __cplusplus
 }

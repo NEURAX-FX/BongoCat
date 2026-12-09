@@ -3,7 +3,7 @@
 #include "windows_capture.h"
 #ifdef _WIN32
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <SDL3/SDL_properties.h>
 #include <stb_image_resize2.h>
 #include <stdlib.h>
@@ -198,12 +198,30 @@ static bool resize_bitmap(BongoCatWindowsLayered *value, int width, int height) 
     return true;
 }
 
+static void read_bgra_pixels(int width, int height, unsigned char *pixels) {
+#ifdef BONGO_CAT_USE_GLES
+    if (SDL_GL_ExtensionSupported("GL_EXT_read_format_bgra")) {
+        glReadPixels(0, 0, width, height, GL_BGRA_EXT, GL_UNSIGNED_BYTE, pixels);
+        return;
+    }
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    size_t bytes = (size_t)width * (size_t)height * 4;
+    for (size_t i = 0; i < bytes; i += 4) {
+        unsigned char r = pixels[i];
+        pixels[i] = pixels[i + 2];
+        pixels[i + 2] = r;
+    }
+#else
+    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
+#endif
+}
+
 static bool read_frame(BongoCatWindowsLayered *value, int width, int height,
     int display_width, int display_height) {
     value->source_width = width; value->source_height = height;
     value->readback_valid = width != display_width || height != display_height;
     if (!value->readback_valid) {
-        glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, value->pixels);
+        read_bgra_pixels(width, height, value->pixels);
         return true;
     }
     size_t bytes = (size_t)width * (size_t)height * 4;
@@ -215,7 +233,7 @@ static bool read_frame(BongoCatWindowsLayered *value, int width, int height,
         value->readback = next;
         value->readback_capacity = bytes;
     }
-    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, value->readback);
+    read_bgra_pixels(width, height, value->readback);
     return stbir_resize_uint8_linear(value->readback, width, height, width * 4,
         value->pixels, display_width, display_height, display_width * 4,
         STBIR_BGRA_PM) != NULL;

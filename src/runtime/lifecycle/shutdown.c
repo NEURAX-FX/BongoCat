@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "model_import_lock.h"
 #include "bongo_cat/audio.h"
+#include "bongo_cat/frame_target.h"
 #include "bongo_cat/i18n.h"
 #include "bongo_cat/overlay.h"
 #include "bongo_cat/preferences.h"
@@ -27,6 +28,12 @@ void bongo_cat_app_shutdown(BongoCatApp *app, const char *stage,
     bongo_cat_audio_destroy(app->audio);
     bongo_cat_overlay_destroy(app->overlay);
     bongo_cat_live2d_destroy(app->live2d);
+    if (app->frame_target) {
+        if (app->window && app->gl_context)
+            SDL_GL_MakeCurrent(app->window, app->gl_context);
+        bongo_cat_frame_target_destroy(app->frame_target);
+        app->frame_target = NULL;
+    }
     free(app->behavior_cache);
     app->behavior_cache = NULL;
     bongo_cat_platform_shutdown(&app->platform);

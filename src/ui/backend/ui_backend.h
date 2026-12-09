@@ -49,6 +49,8 @@ typedef struct BongoCatUIBackend {
     void *elements;
     size_t vertex_capacity;
     size_t element_capacity;
+    size_t vbo_capacity;
+    size_t ebo_capacity;
     size_t last_vertex_bytes;
     size_t last_element_bytes;
     uint64_t paint_frame_marker;
@@ -69,6 +71,7 @@ typedef struct BongoCatUIBackend {
     bool live_resize_fast;
     bool frame_building;
     bool double_click_down;
+    bool check_gl_errors;
     SDL_Cursor *default_cursor;
     SDL_Cursor *pointer_cursor;
     SDL_Cursor *text_cursor;

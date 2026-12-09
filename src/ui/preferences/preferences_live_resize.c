@@ -31,14 +31,6 @@ static void render_live(BongoCatPreferences *value) {
     value->live_resize_rendering = false;
 }
 
-static bool capture_live(BongoCatPreferences *value) {
-    if (!value || !SDL_GL_MakeCurrent(value->window, value->gl_context))
-        return false;
-    bool result = bongo_cat_ui_resize_cache_capture(&value->ui);
-    SDL_GL_MakeCurrent(value->app->window, value->app->gl_context);
-    return result;
-}
-
 static bool present_live(BongoCatPreferences *value) {
     if (!value || !SDL_GL_MakeCurrent(value->window, value->gl_context))
         return false;
@@ -74,7 +66,6 @@ static LRESULT CALLBACK live_resize_proc(HWND window, UINT message,
         bongo_cat_modal_frame_init(&value->live_resize_modal_frame,
             value->app);
         value->live_resize_modal_ready = true;
-        capture_live(value);
         pump_pet(value);
     }
     if (resize) {
@@ -82,7 +73,6 @@ static LRESULT CALLBACK live_resize_proc(HWND window, UINT message,
         if (!present_live(value) || !value->live_resize_timer) {
             value->live_resize_pending = false;
             render_live(value);
-            capture_live(value);
         }
         pump_pet(value);
     }
@@ -90,7 +80,6 @@ static LRESULT CALLBACK live_resize_proc(HWND window, UINT message,
         if (value->live_resize_pending) {
             value->live_resize_pending = false;
             render_live(value);
-            capture_live(value);
         }
         pump_pet(value);
     }

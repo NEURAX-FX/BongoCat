@@ -22,10 +22,15 @@ if(BONGO_CAT_FETCH_DEPS)
   set(SDL_INSTALL OFF CACHE BOOL "" FORCE)
   set(SDL_RENDER OFF CACHE BOOL "" FORCE)
   set(SDL_GPU OFF CACHE BOOL "" FORCE)
-  # bongo_cat creates desktop OpenGL contexts and does not use SDL's alternate
-  # graphics or software video backends. Keep the platform video driver and
-  # dummy fallback enabled for diagnostics, while omitting unused APIs.
-  set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
+  # bongo_cat uses OpenGL ES 3.0 when BONGO_CAT_USE_GLES is ON, and desktop
+  # OpenGL otherwise. Keep the platform video driver and dummy fallback enabled.
+  if(BONGO_CAT_USE_GLES)
+    set(SDL_OPENGL OFF CACHE BOOL "" FORCE)
+    set(SDL_OPENGLES ON CACHE BOOL "" FORCE)
+  else()
+    set(SDL_OPENGL ON CACHE BOOL "" FORCE)
+    set(SDL_OPENGLES OFF CACHE BOOL "" FORCE)
+  endif()
   set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
   set(SDL_OFFSCREEN OFF CACHE BOOL "" FORCE)
   set(SDL_VIRTUAL_JOYSTICK OFF CACHE BOOL "" FORCE)

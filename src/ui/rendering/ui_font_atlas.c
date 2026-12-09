@@ -1,6 +1,6 @@
 #include "ui_font_atlas_internal.h"
 
-#include <SDL3/SDL_opengl.h>
+#include "bongo_cat/gl_headers.h"
 #include <stdlib.h>
 #include <string.h>
 
